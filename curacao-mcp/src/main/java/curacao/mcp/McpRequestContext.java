@@ -28,6 +28,7 @@ package curacao.mcp;
 
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ListMultimap;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -50,7 +51,7 @@ public final class McpRequestContext {
      */
     public static final McpRequestContext EMPTY = new Builder().build();
 
-    private final ImmutableListMultimap<String, String> headers_;
+    private final ListMultimap<String, String> headers_;
     private final String protocolVersion_;
     private final Map<String, Object> attributes_;
 
