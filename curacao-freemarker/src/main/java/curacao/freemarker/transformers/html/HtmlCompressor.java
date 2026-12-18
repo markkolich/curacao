@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -45,10 +45,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
 public final class HtmlCompressor implements TextTransformer {
 
     /**
-     * Compresses the given HTML.
-     *
-     * @param html the HTML to compress
-     * @return the compressed HTML
+     * Compresses the given {@code html}, and returns the compressed HTML.
      */
     @Nonnull
     @Override

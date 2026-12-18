@@ -412,6 +412,8 @@ subclass override `getResource(String pathInContext)`, while Jetty 12 resolves c
 
 ## Example
 
-`curacao-embedded`, in this repository, is a complete application built with `curacao-jetty11-server`,
-including a static file servlet and the filter and gzip hooks above; the differences listed above are what
-it would take to point it at this module instead.
+`curacao-embedded`, in this repository, is a complete application built with this module: a fat JAR with a
+`ResourceServlet` for static files (`pathInfoOnly=false`), a filter added through `customizeContext`, and
+Jetty 12.1's `CompressionHandler` (which replaces the deprecated `GzipHandler`) added through
+`customizeServer`. A fat JAR has to ask for `jakarta.servlet-api` at compile scope: Curacao's parent POM
+manages it as `provided`, and that reaches the copy Jetty's ee11 modules depend on too.

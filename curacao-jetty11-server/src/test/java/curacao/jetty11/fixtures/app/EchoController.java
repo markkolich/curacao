@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -28,22 +28,31 @@ package curacao.jetty11.fixtures.app;
 
 import curacao.annotations.Controller;
 import curacao.annotations.Route;
+import curacao.annotations.parameters.Header;
+import curacao.annotations.parameters.Query;
 import curacao.annotations.parameters.RequestBody;
 
 import static curacao.annotations.Route.Method.POST;
 
+/**
+ * Reads every part of a request Curacao asks the container for: a header, a query parameter and the body.
+ */
 @Controller
 public final class EchoController {
 
     /**
-     * The largest body {@link #echo(String)} accepts.
+     * The largest body {@link #echo(String, String, String)} accepts.
      */
     public static final long MAX_BODY_SIZE = 16L;
 
+    public static final String GREETING_HEADER = "X-Greeting";
+
     @Route(value = "^/echo$", methods = POST)
     public String echo(
+            @Header(GREETING_HEADER) final String greeting,
+            @Query("name") final String name,
             @RequestBody(maxSizeInBytes = MAX_BODY_SIZE) final String body) {
-        return body;
+        return greeting + ", " + name + ": " + body;
     }
 
 }

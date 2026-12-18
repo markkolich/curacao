@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,6 +26,8 @@
 
 package curacao.entities;
 
+import javax.annotation.Nullable;
+
 import static com.google.common.base.Preconditions.checkArgument;
 import static curacao.core.servlet.HttpStatus.SC_CONTINUE;
 
@@ -39,6 +41,7 @@ public abstract class AbstractCuracaoEntity implements CuracaoEntity {
             final String contentType) {
         checkArgument(statusCode >= SC_CONTINUE, "HTTP status code was "
                 + statusCode + " but must be >= " + SC_CONTINUE);
+
         // Note, it is completely valid here for the content type to be "null". That just means
         // "no Content-Type" will be set in the outgoing HTTP response.
         statusCode_ = statusCode;
@@ -50,6 +53,7 @@ public abstract class AbstractCuracaoEntity implements CuracaoEntity {
         return statusCode_;
     }
 
+    @Nullable
     @Override
     public final String getContentType() {
         return contentType_;

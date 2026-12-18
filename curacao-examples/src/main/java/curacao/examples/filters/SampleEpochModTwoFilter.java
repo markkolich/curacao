@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -28,7 +28,7 @@ package curacao.examples.filters;
 
 import curacao.context.CuracaoContext;
 import curacao.exceptions.routing.ResourceForbiddenException;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
+import curacao.filters.CuracaoRequestFilter;
 
 import javax.annotation.Nonnull;
 import java.util.Date;

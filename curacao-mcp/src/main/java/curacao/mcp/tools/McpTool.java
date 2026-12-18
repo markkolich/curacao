@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -50,7 +50,8 @@ public interface McpTool {
      * capitalized: {@code get_profile} is "Get profile".
      */
     default String getTitle() {
-        return StringUtils.capitalize(getName().replace('_', ' '));
+        final String spaced = getName().replace('_', ' ');
+        return StringUtils.capitalize(spaced);
     }
 
     /**
@@ -91,14 +92,12 @@ public interface McpTool {
     }
 
     /**
-     * Runs the tool.
+     * Runs the tool with the call's {@code arguments}, as JSON values (strings, numbers, booleans,
+     * lists and maps; empty when the call had none), and the {@code context} of the request that
+     * made the call: headers, protocol version, and the application's attributes;
+     * {@link McpRequestContext#EMPTY} when called directly. Returns the result to send back;
+     * {@link McpToolResult#error(String)} for a failure the model should see.
      *
-     * @param arguments the call's arguments, as JSON values: strings, numbers, booleans, lists
-     *     and maps; empty when the call had none
-     * @param context the request that made the call: headers, protocol version, and the
-     *     application's attributes; {@link McpRequestContext#EMPTY} when called directly
-     * @return the result to send back; {@link McpToolResult#error(String)} for a failure the
-     *     model should see
      * @throws Exception on a failure; a {@link CuracaoMcpException} becomes a
      *     JSON-RPC error, and anything else an error result
      */

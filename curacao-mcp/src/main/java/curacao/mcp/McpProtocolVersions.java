@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -33,24 +33,28 @@ import java.util.List;
 /**
  * The MCP protocol versions this library speaks.
  */
-public interface McpProtocolVersions {
+public final class McpProtocolVersions {
 
-    String V2024_11_05 = "2024-11-05";
-    String V2025_03_26 = "2025-03-26";
-    String V2025_06_18 = "2025-06-18";
-    String V2025_11_25 = "2025-11-25";
+    public static final String V2024_11_05 = "2024-11-05";
+    public static final String V2025_03_26 = "2025-03-26";
+    public static final String V2025_06_18 = "2025-06-18";
+    public static final String V2025_11_25 = "2025-11-25";
 
-    String LATEST = V2025_11_25;
+    public static final String LATEST = V2025_11_25;
 
     /**
      * Every version, newest first: what a server speaks by default.
      */
-    List<String> ALL = ImmutableList.of(V2025_11_25, V2025_06_18, V2025_03_26, V2024_11_05);
+    public static final List<String> ALL = ImmutableList.of(V2025_11_25, V2025_06_18, V2025_03_26, V2024_11_05);
 
     /**
      * The version a server assumes for an HTTP request without an {@code MCP-Protocol-Version}
      * header, as the specification requires for backwards compatibility.
      */
-    String ASSUMED_WITHOUT_HEADER = V2025_03_26;
+    public static final String ASSUMED_WITHOUT_HEADER = V2025_03_26;
+
+    // Cannot instantiate
+    private McpProtocolVersions() {
+    }
 
 }

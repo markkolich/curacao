@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -83,7 +83,11 @@ public final class CuracaoDispatcherTest {
      */
     private static final class RecordingCallback implements FutureCallback<Object> {
 
-        private final CompletableFuture<Object> outcome_ = new CompletableFuture<>();
+        private final CompletableFuture<Object> outcome_;
+
+        private RecordingCallback() {
+            outcome_ = new CompletableFuture<>();
+        }
 
         @Override
         public void onSuccess(

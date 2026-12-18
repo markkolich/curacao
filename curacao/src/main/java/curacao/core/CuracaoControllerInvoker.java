@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -33,9 +33,10 @@ import curacao.core.CuracaoInvokable.InvokableClassWithInstance;
 import curacao.core.servlet.AsyncContext;
 import curacao.exceptions.CuracaoException;
 import curacao.exceptions.routing.PathNotFoundException;
+import curacao.filters.CuracaoRequestFilter;
+import curacao.mappers.MapperTable;
 import curacao.mappers.request.AbstractControllerArgumentMapper;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoPathMatcher;
 import curacao.util.helpers.UrlPathHelper;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
@@ -43,14 +44,13 @@ import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
 import java.lang.annotation.Annotation;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
 import static com.google.common.base.Preconditions.checkNotNull;
-import static curacao.util.reflection.CuracaoAnnotationUtils.getFirstAnnotation;
+import static curacao.util.reflection.CuracaoAnnotationUtils.getMapperAnnotation;
 import static org.slf4j.LoggerFactory.getLogger;
 
 public final class CuracaoControllerInvoker implements Callable<Object> {
@@ -89,6 +89,7 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
             // just isn't supported by the implementation.
             throw new PathNotFoundException("Found 0 (zero) controller candidates for request: " + ctx_);
         }
+
         // Every route that matches the path; the most specific of them handles the request, as in Spring.
         final List<Pair<CuracaoInvokable, Map<String, String>>> matches = Lists.newArrayList();
         for (final CuracaoInvokable i : candidates) { // O(n)
@@ -103,12 +104,14 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
                 matches.add(ImmutablePair.of(i, pathVars));
             }
         }
+
         // If we found ~some~ method that supports the incoming HTTP request type, but no proper annotated
         // controller method that matches the request path, that means we've got nothing.
         if (matches.isEmpty()) {
             throw new PathNotFoundException("Found no invokable controller method worthy of "
                     + "servicing request.");
         }
+
         final Pair<CuracaoInvokable, Map<String, String>> invokablePair =
                 mostSpecific(matches, pathWithinApplication);
         // Attach the discovered invokable to the mutable context.
@@ -122,8 +125,10 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
         for (final InvokableClassWithInstance<? extends CuracaoRequestFilter> filter : invokable.filters_) {
             filter.instance_.filter(ctx_);
         }
+
         // Build the parameter list to be passed into the controller method via reflection.
         final Object[] parameters = buildParameterList(invokable);
+
         // Reflection invoke the discovered "controller" method.
         return invokable.method_.invoke(
                 // The controller class.
@@ -143,6 +148,7 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
         if (matches.size() == 1) {
             return matches.get(0);
         }
+
         final List<Pair<CuracaoInvokable, Map<String, String>>> sorted = matches.stream()
                 .sorted(Comparator.comparing(match -> match.getLeft().specificity_))
                 .collect(ImmutableList.toImmutableList());
@@ -168,16 +174,8 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
         // Create a new array list with capacity to reduce unnecessary copies,
         // given we're converting this list to an array later.
         final Object[] params = new Object[methodParams.length];
-        // A 2D array (ugh) that gives a list of all annotations.
-        final Annotation[][] a = invokable.parameterAnnotations_;
         for (int i = 0, l = methodParams.length; i < l; i++) {
             Object toAdd = null;
-            // A list of all annotations attached to this method argument/parameter, in order. If the
-            // argument/parameter has no annotations, this will be an ~empty~ array of length zero.
-            final Annotation[] annotations = a[i];
-            // Yes, the developer can decorate a controller method param with multiple annotations, but we're
-            // only going to ever care about the first one.
-            final Annotation first = getFirstAnnotation(annotations);
             // Get the type/class associated with the method argument/parameter at the given index.
             final Class<?> o = methodParams[i];
             // Is this parameter a "raw object", literally a "java.lang.Object"? If so, skip the special cases below:
@@ -194,23 +192,57 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
             } else if (!isRawObject && o.isAssignableFrom(CuracaoInvokable.class)) {
                 toAdd = invokable;
             } else {
-                // Given a class type, find an argument mapper for it. Note that if no mappers exist for the given
-                // type, the method below will ~not~ return null, but rather an empty collection.
-                final Collection<AbstractControllerArgumentMapper<?>> mappers =
-                        CuracaoContext.Extensions.getMapperTable(ctx_).getArgumentMappersForClass(o);
-                for (final AbstractControllerArgumentMapper<?> mapper : mappers) {
-                    // Ask each mapper, in order, to resolve the argument. The first mapper to resolve (return
-                    // non-null) wins. User registered mappers are called first given that they are inserted into the
-                    // multi-map first before the "default" mappers, which allows consumers of this toolkit to register
-                    // and override default argument mappers for foundational classes like "String", etc. if they wish.
-                    if ((toAdd = mapper.resolve(first, ctx_)) != null) {
-                        break;
-                    }
-                }
+                toAdd = resolveArgument(o, invokable.parameterAnnotations_[i]);
             }
+
             params[i] = toAdd;
         }
+
         return params;
+    }
+
+    /**
+     * Resolves a parameter with the argument mappers. If the parameter carries an annotation that the application
+     * has annotated mappers for (given its type), only those resolve it, for each such annotation in order: a
+     * parameter that carries {@code @Admin} is never handed to a mapper for its type alone. Otherwise the mappers
+     * for its type are asked, with the parameter's first annotation that isn't a nullness annotation like
+     * {@code @Nullable} (or null if it has none), which tells them what to resolve.
+     */
+    private Object resolveArgument(
+            final Class<?> type,
+            final Annotation... annotations) throws Exception {
+        final MapperTable mapperTable = CuracaoContext.Extensions.getMapperTable(ctx_);
+        boolean claimed = false;
+        for (final Annotation annotation : annotations) {
+            for (final AbstractControllerArgumentMapper<?> mapper
+                    : mapperTable.getArgumentMappersForAnnotation(type, annotation.annotationType())) {
+                claimed = true;
+                final Object resolved = mapper.resolve(annotation, ctx_);
+                if (resolved != null) {
+                    return resolved;
+                }
+            }
+        }
+
+        if (claimed) {
+            return null;
+        }
+
+        final Annotation mapperAnnotation = getMapperAnnotation(annotations);
+        // Given a class type, find an argument mapper for it. Note that if no mappers exist for the given
+        // type, the method below will ~not~ return null, but rather an empty collection.
+        for (final AbstractControllerArgumentMapper<?> mapper : mapperTable.getArgumentMappersForClass(type)) {
+            // Ask each mapper, in order, to resolve the argument. The first mapper to resolve (return
+            // non-null) wins. User registered mappers are called first given that they are inserted into the
+            // multi-map first before the "default" mappers, which allows consumers of this toolkit to register
+            // and override default argument mappers for foundational classes like "String", etc. if they wish.
+            final Object resolved = mapper.resolve(mapperAnnotation, ctx_);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+
+        return null;
     }
 
 }

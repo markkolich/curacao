@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -68,6 +68,7 @@ public final class JsonRpcResponseEntity extends AbstractAppendableCuracaoEntity
         return status_;
     }
 
+    @Nonnull
     @Override
     public String getContentType() {
         return JSON_UTF_8_TYPE;
@@ -82,17 +83,16 @@ public final class JsonRpcResponseEntity extends AbstractAppendableCuracaoEntity
     public static final class Builder {
 
         private final ObjectMapper objectMapper_;
-        private int status_ = SC_OK;
+        private int status_;
         private JsonRpcResponse response_;
 
         /**
-         * Starts an entity written with the given mapper.
-         *
-         * @param objectMapper the mapper that writes the response
+         * Starts an entity whose response is written with the given {@code objectMapper}.
          */
         public Builder(
                 @Nonnull final ObjectMapper objectMapper) {
             objectMapper_ = checkNotNull(objectMapper, "Object mapper cannot be null.");
+            status_ = SC_OK;
         }
 
         /**
@@ -101,7 +101,9 @@ public final class JsonRpcResponseEntity extends AbstractAppendableCuracaoEntity
         public Builder setStatus(
                 @Nonnegative final int status) {
             checkArgument(status >= SC_OK, "HTTP response status cannot be < " + SC_OK);
+
             status_ = status;
+
             return this;
         }
 
@@ -113,6 +115,7 @@ public final class JsonRpcResponseEntity extends AbstractAppendableCuracaoEntity
 
         public JsonRpcResponseEntity build() {
             checkNotNull(response_, "Response cannot be null.");
+
             return new JsonRpcResponseEntity(objectMapper_, status_, response_);
         }
 

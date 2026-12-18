@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -32,13 +32,13 @@ import curacao.core.servlet.HttpCookie;
 import curacao.examples.components.SessionCache;
 import curacao.examples.entities.SessionObject;
 import curacao.examples.exceptions.InvalidOrMissingSessionException;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
+import curacao.filters.CuracaoRequestFilter;
 
 import javax.annotation.Nonnull;
 import java.util.List;
 
 import static com.google.common.base.Preconditions.checkNotNull;
-import static curacao.examples.components.SessionCacheImpl.SESSION_COOKIE_NAME;
+import static curacao.examples.components.GuavaSessionCache.SESSION_COOKIE_NAME;
 
 public final class SessionAuthFilter implements CuracaoRequestFilter {
 
@@ -65,6 +65,7 @@ public final class SessionAuthFilter implements CuracaoRequestFilter {
                 }
             }
         }
+
         if (session == null) {
             throw new InvalidOrMissingSessionException("No session found, user not authenticated.");
         }

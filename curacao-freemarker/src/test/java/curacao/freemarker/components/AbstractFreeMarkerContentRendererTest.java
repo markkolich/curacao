@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -55,18 +55,19 @@ public final class AbstractFreeMarkerContentRendererTest {
             super(newConfiguration(templateDir));
         }
 
+        @Nonnull
+        @Override
+        public Map<String, Object> getGlobalDataMap() {
+            return ImmutableMap.of("site", "global", "title", "global title", "who", "global who");
+        }
+
         private static Configuration newConfiguration(
                 final Path templateDir) throws IOException {
             final Configuration config = new Configuration(Configuration.VERSION_2_3_31);
             config.setDefaultEncoding(StandardCharsets.UTF_8.name());
             config.setDirectoryForTemplateLoading(templateDir.toFile());
-            return config;
-        }
 
-        @Nonnull
-        @Override
-        public Map<String, Object> getGlobalDataMap() {
-            return ImmutableMap.of("site", "global", "title", "global title", "who", "global who");
+            return config;
         }
 
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,7 +26,6 @@
 
 package curacao.components;
 
-import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.ImmutableMap;
@@ -41,8 +40,6 @@ import curacao.exceptions.CuracaoException;
 import curacao.exceptions.reflection.ArgumentRequiredException;
 import curacao.exceptions.reflection.ComponentConfigurationException;
 import curacao.exceptions.reflection.ComponentInstantiationException;
-import curacao.util.helpers.WildcardMatchHelper;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -142,7 +139,7 @@ public final class ComponentTable {
                 .filter(c -> c.getAnnotation(Component.class) != null)
                 .sorted(BY_NAME)
                 .collect(ImmutableList.toImmutableList());
-        removed_ = removedComponents(all);
+        removed_ = ComponentRemovals.of(all);
         final List<Class<?>> active = all.stream()
                 .filter(c -> !removed_.containsKey(c))
                 .collect(ImmutableList.toImmutableList());
@@ -154,6 +151,7 @@ public final class ComponentTable {
         } catch (final Exception e) {
             throw new ComponentInstantiationException("Failed to build component table.", e);
         }
+
         LOG.debug("Application component table: {}", components_.keySet());
     }
 
@@ -219,9 +217,11 @@ public final class ComponentTable {
                         throw failure;
                     }
                 }
+
                 initialized.add(component);
             }
         }
+
         return this; // Convenience
     }
 
@@ -244,6 +244,7 @@ public final class ComponentTable {
                 throw first;
             }
         }
+
         return this; // Convenience
     }
 
@@ -266,87 +267,6 @@ public final class ComponentTable {
         }
 
         return failures;
-    }
-
-    /**
-     * The components that other components replace or suppress, and why. Fails on a replacement that isn't a
-     * component, a component that removes itself, and replacements that form a cycle.
-     */
-    private static Map<Class<?>, String> removedComponents(
-            final List<Class<?>> all) {
-        final Set<Class<?>> known = ImmutableSet.copyOf(all);
-        final Map<Class<?>, String> removed = Maps.newLinkedHashMap();
-        // Who removes whom, to find cycles.
-        final ListMultimap<Class<?>, Class<?>> removes = ArrayListMultimap.create();
-        for (final Class<?> component : all) {
-            final Component annotation = component.getAnnotation(Component.class);
-            for (final Class<?> replaced : annotation.replaces()) {
-                if (replaced.equals(component)) {
-                    throw new ComponentConfigurationException("Component " + component.getName()
-                            + " can't replace itself.");
-                } else if (!known.contains(replaced)) {
-                    throw new ComponentConfigurationException("Component " + component.getName() + " replaces "
-                            + replaced.getName() + ", which isn't a @Component in the boot package.");
-                }
-                removed.putIfAbsent(replaced, "replaced by " + component.getName());
-                removes.put(component, replaced);
-            }
-            for (final String pattern : annotation.suppress()) {
-                if (StringUtils.isBlank(pattern)) {
-                    continue;
-                }
-                final List<Class<?>> matched = all.stream()
-                        .filter(c -> WildcardMatchHelper.matchesAny(new String[]{pattern}, nameOf(c)))
-                        .collect(ImmutableList.toImmutableList());
-                if (matched.isEmpty()) {
-                    LOG.warn("Component {} suppresses \"{}\", which matches no component.", component.getName(),
-                            pattern);
-                }
-                for (final Class<?> suppressed : matched) {
-                    if (suppressed.equals(component)) {
-                        throw new ComponentConfigurationException("Component " + component.getName()
-                                + " suppresses itself with \"" + pattern + "\".");
-                    }
-                    removed.putIfAbsent(suppressed, "suppressed by " + component.getName() + " (\"" + pattern
-                            + "\")");
-                    removes.put(component, suppressed);
-                }
-            }
-        }
-        final Set<Class<?>> done = Sets.newHashSet();
-        for (final Class<?> component : all) {
-            findCycle(component, removes, new ArrayDeque<>(), done);
-        }
-        removed.forEach((component, reason) -> LOG.debug("Not creating component {}: {}", component.getName(),
-                reason));
-
-        return ImmutableMap.copyOf(removed);
-    }
-
-    /**
-     * Fails when components replace or suppress each other in a cycle (A replaces B, B replaces A), which
-     * would leave none of them.
-     */
-    private static void findCycle(
-            final Class<?> component,
-            final ListMultimap<Class<?>, Class<?>> removes,
-            final Deque<Class<?>> path,
-            final Set<Class<?>> done) {
-        if (done.contains(component)) {
-            return;
-        } else if (path.contains(component)) {
-            final List<Class<?>> walked = ImmutableList.copyOf(path);
-            throw new ComponentConfigurationException("Components replace each other in a cycle, which would "
-                    + "leave none of them: " + cycle(walked.subList(walked.indexOf(component), walked.size()),
-                    component));
-        }
-
-        path.addLast(component);
-        for (final Class<?> removed : removes.get(component)) {
-            findCycle(removed, removes, path, done);
-        }
-        path.removeLast();
-        done.add(component);
     }
 
     /**
@@ -376,6 +296,7 @@ public final class ComponentTable {
             types.add(c);
             pending.addAll(ImmutableList.copyOf(c.getInterfaces()));
         }
+
         while (!pending.isEmpty()) {
             final Class<?> interfacz = pending.removeFirst();
             if (!LIFECYCLE_TYPES.contains(interfacz) && types.add(interfacz)) {
@@ -427,6 +348,7 @@ public final class ComponentTable {
                     + component.getCanonicalName(), (e.getCause() instanceof Exception)
                     ? (Exception) e.getCause() : e);
         }
+
         creating.removeLast();
         instances.put(component, instance);
 
@@ -499,6 +421,7 @@ public final class ComponentTable {
                 throw new ArgumentRequiredException(consumer.getName() + " needs " + type.getName()
                         + ", which was " + reason + "; ask for its replacement or an interface it implements.");
             }
+
             throw new ArgumentRequiredException(consumer.getName() + " needs " + type.getName()
                     + ", but no @Component in the boot package is assignable to it.");
         }
@@ -513,6 +436,7 @@ public final class ComponentTable {
                     + ", and more than one matching component is primary: " + names(primaries)
                     + ". Mark at most one with @Component(primary = true).");
         }
+
         throw new ComponentConfigurationException(consumer.getName() + " needs one " + type.getName()
                 + ", but several components match: " + names(matches) + ". Mark one with "
                 + "@Component(primary = true), remove the others with @Component(replaces = ...), or ask for "
@@ -527,6 +451,7 @@ public final class ComponentTable {
         } else if (type instanceof ParameterizedType) {
             return (Class<?>) ((ParameterizedType) type).getRawType();
         }
+
         throw new ArgumentRequiredException(consumer.getName() + " has a constructor parameter of type " + type
                 + ", which can't be injected.");
     }
@@ -542,27 +467,22 @@ public final class ComponentTable {
             if (element instanceof WildcardType) {
                 element = ((WildcardType) element).getUpperBounds()[0];
             }
+
             if (element instanceof Class && !Object.class.equals(element)) {
                 return (Class<?>) element;
             } else if (element instanceof ParameterizedType) {
                 return (Class<?>) ((ParameterizedType) element).getRawType();
             }
         }
+
         throw new ArgumentRequiredException(consumer.getName() + " asks for a List without a component element "
                 + "type; declare it as List<SomeType>.");
-    }
-
-    private static String nameOf(
-            final Class<?> component) {
-        final String canonical = component.getCanonicalName();
-
-        return (canonical == null) ? component.getName() : canonical;
     }
 
     /**
      * A cycle for an error message: {@code A -> B -> A}.
      */
-    private static String cycle(
+    /* package */ static String cycle(
             final List<Class<?>> path,
             final Class<?> repeated) {
         return Stream.concat(path.stream(), Stream.of(repeated))

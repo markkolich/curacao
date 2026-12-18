@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -62,6 +62,7 @@ public final class AbstractFreeMarkerContentResponseMapperTest {
 
             final Configuration config = new Configuration(Configuration.VERSION_2_3_31);
             config.setTemplateLoader(loader);
+
             return config;
         }
 
@@ -85,9 +86,13 @@ public final class AbstractFreeMarkerContentResponseMapperTest {
 
     private static final class TestResponse implements HttpResponse {
 
-        private final ByteArrayOutputStream body_ = new ByteArrayOutputStream();
+        private final ByteArrayOutputStream body_;
         private int status_;
         private String contentType_;
+
+        private TestResponse() {
+            body_ = new ByteArrayOutputStream();
+        }
 
         @Override
         public Object getDelegate() {
@@ -189,6 +194,7 @@ public final class AbstractFreeMarkerContentResponseMapperTest {
             final FreeMarkerContent content) throws Exception {
         final TestResponse response = new TestResponse();
         new TestMapper().render(null, response, content);
+
         return response;
     }
 

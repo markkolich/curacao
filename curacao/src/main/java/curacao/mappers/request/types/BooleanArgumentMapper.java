@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -57,12 +57,14 @@ public final class BooleanArgumentMapper extends AbstractControllerArgumentMappe
                 throw new MissingRequiredParameterException("Request missing required query parameter: "
                         + query.value());
             }
+
             result = getBooleanFromString(bool);
         } else if (annotation instanceof Path) {
             final String bool =
                     CuracaoContext.Extensions.getPathVariables(ctx).get(((Path) annotation).value());
             result = getBooleanFromString(bool);
         }
+
         return result;
     }
 
@@ -78,12 +80,14 @@ public final class BooleanArgumentMapper extends AbstractControllerArgumentMappe
         if ("".equals(value)) {
             return null;
         }
+
         value = value.toLowerCase();
         if (TRUE_VALUES.contains(value)) {
             result = Boolean.TRUE;
         } else if (FALSE_VALUES.contains(value)) {
             result = Boolean.FALSE;
         }
+
         return result;
     }
 

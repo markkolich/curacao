@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -48,10 +48,9 @@ public final class ExampleCustomDispatcherServlet extends CuracaoJakartaDispatch
     private static final Logger LOG = getLogger(ExampleCustomDispatcherServlet.class);
 
     /**
-     * This method is invoked immediately before the servlet will start receiving traffic from the container.
-     *
-     * @param context the servlet context behind this web-application
-     * @throws ServletException if the servlet fails to start
+     * This method is invoked immediately before the servlet will start receiving traffic from the container,
+     * with the servlet {@code context} behind this web-application. It throws a {@link ServletException} if
+     * the servlet fails to start.
      */
     @Override
     public void start(

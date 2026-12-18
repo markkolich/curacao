@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -77,15 +77,19 @@ public final class WildcardMatchHelper {
                 if (old[j] && (p == c)) {
                     states[j + 1] = true;
                 }
+
                 if (old[j] && (p == WILDCARD)) {
                     states[j] = true;
                 }
+
                 if (old[j] && (p == WILDCARD)) {
                     states[j + 1] = true;
                 }
             }
+
             old = states;
         }
+
         return states[n];
     }
 
@@ -101,6 +105,7 @@ public final class WildcardMatchHelper {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -116,6 +121,7 @@ public final class WildcardMatchHelper {
                 return true;
             }
         }
+
         return false;
     }
 

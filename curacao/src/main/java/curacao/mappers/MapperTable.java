@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -28,32 +28,20 @@ package curacao.mappers;
 
 import com.google.common.collect.*;
 import curacao.annotations.Mapper;
-import curacao.annotations.parameters.RequestBody;
 import curacao.components.ComponentTable;
-import curacao.context.CuracaoContext;
-import curacao.core.servlet.HttpRequest;
-import curacao.core.servlet.HttpResponse;
-import curacao.core.servlet.ServletContext;
-import curacao.entities.CuracaoEntity;
 import curacao.exceptions.CuracaoException;
 import curacao.exceptions.reflection.AbstractConfigurationException;
 import curacao.exceptions.reflection.ComponentConfigurationException;
+import curacao.mappers.request.AbstractAnnotatedArgumentMapper;
 import curacao.mappers.request.AbstractControllerArgumentMapper;
-import curacao.mappers.request.types.*;
-import curacao.mappers.request.types.body.*;
 import curacao.mappers.response.AbstractControllerReturnTypeMapper;
-import curacao.mappers.response.types.CuracaoEntityReturnMapper;
-import curacao.mappers.response.types.CuracaoExceptionWithEntityReturnMapper;
-import curacao.mappers.response.types.DefaultObjectReturnMapper;
-import curacao.mappers.response.types.DefaultThrowableReturnMapper;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.io.*;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
-import java.nio.ByteBuffer;
-import java.nio.charset.Charset;
 import java.util.*;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -69,102 +57,19 @@ public final class MapperTable {
     private static final String MAPPER_ANNOTATION_SN = Mapper.class.getSimpleName();
 
     /**
-     * A static set of library provided {@link AbstractControllerArgumentMapper}'s that are always injected into the
-     * argument mapper table *after* any user application provided mappers.
+     * The argument mapper table's column for mappers chosen by parameter type alone. {@link Annotation} itself is
+     * never the type of an annotation, so it can't clash with an {@link AbstractAnnotatedArgumentMapper}'s column.
      */
-    private static final Multimap<Class<?>, AbstractControllerArgumentMapper<?>> DEFAULT_ARG_MAPPERS;
-
-    static {
-        DEFAULT_ARG_MAPPERS = LinkedHashMultimap.create(); // Linked hash multimap to maintain order.
-        DEFAULT_ARG_MAPPERS.put(String.class, new StringMapper());
-        DEFAULT_ARG_MAPPERS.put(Integer.class, new IntegerArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(Long.class, new LongArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(Float.class, new FloatArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(Double.class, new DoubleArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(Boolean.class, new BooleanArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(Character.class, new CharacterArgumentMapper());
-        DEFAULT_ARG_MAPPERS.put(ServletContext.class, new ServletContextMapper());
-        DEFAULT_ARG_MAPPERS.put(InputStream.class, new InputStreamMapper());
-        DEFAULT_ARG_MAPPERS.put(OutputStream.class, new OutputStreamMapper());
-        DEFAULT_ARG_MAPPERS.put(HttpRequest.class, new HttpRequestMapper());
-        DEFAULT_ARG_MAPPERS.put(HttpResponse.class, new HttpResponseMapper());
-        // Request body helpers; safely buffers the request body into memory.
-        DEFAULT_ARG_MAPPERS.put(byte[].class,
-                new AbstractMemoryBufferingRequestBodyMapper<byte[]>() {
-                    @Override
-                    public byte[] resolveWithBody(
-                            final RequestBody annotation,
-                            final CuracaoContext context,
-                            final byte[] body) throws Exception {
-                        return body;
-                    }
-                });
-        DEFAULT_ARG_MAPPERS.put(ByteBuffer.class,
-                new AbstractByteBufferRequestBodyMapper<ByteBuffer>() {
-                    @Override
-                    public ByteBuffer resolveWithBuffer(
-                            final ByteBuffer buffer) throws Exception {
-                        return buffer;
-                    }
-                });
-        DEFAULT_ARG_MAPPERS.put(ByteArrayInputStream.class,
-                new AbstractByteArrayInputStreamRequestBodyMapper<InputStream>() {
-                    @Override
-                    public InputStream resolveWithInputStream(
-                            final InputStream stream) throws Exception {
-                        return stream;
-                    }
-                });
-        DEFAULT_ARG_MAPPERS.put(InputStreamReader.class,
-                new AbstractInputStreamReaderRequestBodyMapper<Reader>() {
-                    @Override
-                    public Reader resolveWithReader(
-                            final InputStreamReader reader) throws Exception {
-                        return reader;
-                    }
-                });
-        DEFAULT_ARG_MAPPERS.put(String.class,
-                new AbstractRequestBodyAsCharsetAwareStringMapper<String>() {
-                    @Override
-                    public String resolveWithStringAndEncoding(
-                            final RequestBody annotation,
-                            final String s,
-                            final Charset encoding) throws Exception {
-                        // If the request body annotation value is "" (empty string) then there's no body parameter
-                        // to extract. We just return the entire body as a String.
-                        return ("".equals(annotation.value())) ? s : null;
-                    }
-                });
-        DEFAULT_ARG_MAPPERS.put(String.class, new RequestBodyParameterMapper());
-        // For "application/x-www-form-urlencoded" encoded bodies (usually attached to POST and PUT requests).
-        DEFAULT_ARG_MAPPERS.put(Multimap.class, new RequestBodyMultimapMapper());
-        // Object must be last, acts as a "catch all".
-        DEFAULT_ARG_MAPPERS.put(Object.class, new ObjectMapper());
-    }
+    private static final Class<Annotation> BY_TYPE_ALONE = Annotation.class;
 
     /**
-     * A static set of library provided {@link AbstractControllerReturnTypeMapper}'s
-     * that are always injected into the response handler mapping table after
-     * any user application provided response handlers.
+     * The argument mappers, by the parameter type each resolves and the annotation it resolves: an
+     * {@link AbstractAnnotatedArgumentMapper}'s annotation type, or {@link #BY_TYPE_ALONE} for every other mapper.
+     * Each list is in the order its mappers are asked: the application's, in mapper class name order, then
+     * Curacao's built-in ones.
      */
-    private static final Map<Class<?>, AbstractControllerReturnTypeMapper<?>> DEFAULT_RETURN_TYPE_MAPPERS;
-
-    static {
-        DEFAULT_RETURN_TYPE_MAPPERS = Maps.newLinkedHashMap(); // Linked hash map to maintain order.
-        DEFAULT_RETURN_TYPE_MAPPERS.put(CuracaoEntity.class, new CuracaoEntityReturnMapper());
-        DEFAULT_RETURN_TYPE_MAPPERS.put(CuracaoException.WithEntity.class,
-                new CuracaoExceptionWithEntityReturnMapper());
-        DEFAULT_RETURN_TYPE_MAPPERS.put(Throwable.class, new DefaultThrowableReturnMapper());
-        // Must be last since "Object" is the root of all types in Java.
-        DEFAULT_RETURN_TYPE_MAPPERS.put(Object.class, new DefaultObjectReturnMapper());
-    }
-
-    /**
-     * This table maps a set of known class instance types to their
-     * argument mappers. A Multimap allows multiple argument mappers to
-     * be registered for a single class type.
-     */
-    private final Multimap<Class<?>, AbstractControllerArgumentMapper<?>> argMapperTable_;
+    private final Table<Class<?>, Class<? extends Annotation>, List<AbstractControllerArgumentMapper<?>>>
+            argMapperTable_;
 
     /**
      * The application's return type mappers, by the type each renders, in mapper class name order. Once a mapper
@@ -193,13 +98,24 @@ public final class MapperTable {
             final ComponentTable componentTable,
             final Set<Class<?>> mappers) {
         componentTable_ = checkNotNull(componentTable, "Component table cannot be null.");
-        // Build the argument mapper table.
-        argMapperTable_ = buildArgumentMapperTable(mappers);
+        argMapperTable_ = buildArgumentMapperTable(buildArgumentMappers(mappers));
         // Build the return type mapper table and its cache.
         appReturnTypeMappers_ = buildReturnTypeMapperTable(mappers);
         returnTypeMapperCache_ = Maps.newConcurrentMap();
         LOG.info("Application argument mapper table: {}", argMapperTable_);
         LOG.info("Application return type mapper table: {}", appReturnTypeMappers_);
+    }
+
+    /**
+     * The application's annotated argument mappers for a parameter of the given type that carries the given
+     * annotation, in mapper class name order; empty if there are none. A parameter with such mappers is resolved
+     * only by them (see {@link AbstractAnnotatedArgumentMapper}).
+     */
+    @Nonnull
+    public List<AbstractControllerArgumentMapper<?>> getArgumentMappersForAnnotation(
+            @Nonnull final Class<?> clazz,
+            @Nonnull final Class<? extends Annotation> annotationType) {
+        return getArgumentMappers(clazz, annotationType);
     }
 
     /**
@@ -210,10 +126,20 @@ public final class MapperTable {
      * an empty collection is returned.
      */
     @Nonnull
-    public Collection<AbstractControllerArgumentMapper<?>> getArgumentMappersForClass(
+    public List<AbstractControllerArgumentMapper<?>> getArgumentMappersForClass(
             final Class<?> clazz) {
+        return getArgumentMappers(clazz, BY_TYPE_ALONE);
+    }
+
+    @Nonnull
+    private List<AbstractControllerArgumentMapper<?>> getArgumentMappers(
+            final Class<?> clazz,
+            final Class<? extends Annotation> column) {
         checkNotNull(clazz, "Class instance type cannot be null.");
-        return Collections.unmodifiableCollection(argMapperTable_.get(clazz));
+
+        final List<AbstractControllerArgumentMapper<?>> mappers = argMapperTable_.get(clazz, column);
+
+        return (mappers == null) ? ImmutableList.of() : mappers;
     }
 
     /**
@@ -227,6 +153,7 @@ public final class MapperTable {
     public AbstractControllerReturnTypeMapper<?> getReturnTypeMapperForClass(
             @Nonnull final Class<?> clazz) {
         checkNotNull(clazz, "Class instance type cannot be null.");
+
         final AbstractControllerReturnTypeMapper<?> cached = returnTypeMapperCache_.get(clazz);
         if (cached != null) {
             return cached;
@@ -234,12 +161,23 @@ public final class MapperTable {
 
         final AbstractControllerReturnTypeMapper<?> app = mostSpecific(appReturnTypeMappers_, clazz);
         final AbstractControllerReturnTypeMapper<?> handler = (app != null)
-                ? app : mostSpecific(DEFAULT_RETURN_TYPE_MAPPERS, clazz);
+                ? app : mostSpecific(DefaultMappers.RETURN_TYPE_MAPPERS, clazz);
         if (handler != null) {
             returnTypeMapperCache_.put(clazz, handler);
         }
 
         return handler;
+    }
+
+    /**
+     * Whether one of the application's own mappers renders an object of the given class (one for the class, or for
+     * a type it's assignable to), rather than only a built-in one.
+     */
+    public boolean hasApplicationReturnTypeMapperFor(
+            @Nonnull final Class<?> clazz) {
+        checkNotNull(clazz, "Class instance type cannot be null.");
+
+        return mostSpecific(appReturnTypeMappers_, clazz) != null;
     }
 
     /**
@@ -261,14 +199,39 @@ public final class MapperTable {
         return (best == null) ? null : mappers.get(best);
     }
 
+    /**
+     * The argument mapper table: the application's mappers, then Curacao's built-in ones, each filed under its
+     * parameter type and its annotation type ({@link #BY_TYPE_ALONE} if it isn't an annotated mapper). Insertion
+     * order matters: the mappers in a cell are asked in order, and the first to resolve the argument wins. The
+     * application's are in mapper class name order, so that order is the same on every run.
+     */
+    private static ImmutableTable<Class<?>, Class<? extends Annotation>, List<AbstractControllerArgumentMapper<?>>>
+            buildArgumentMapperTable(
+            final List<Pair<Class<?>, AbstractControllerArgumentMapper<?>>> appMappers) {
+        final Table<Class<?>, Class<? extends Annotation>, ImmutableList.Builder<AbstractControllerArgumentMapper<?>>>
+                builders = HashBasedTable.create();
+        final Iterable<Map.Entry<Class<?>, AbstractControllerArgumentMapper<?>>> allMappers =
+                Iterables.concat(appMappers, DefaultMappers.ARGUMENT_MAPPERS.entries());
+        for (final Map.Entry<Class<?>, AbstractControllerArgumentMapper<?>> entry : allMappers) {
+            final AbstractControllerArgumentMapper<?> mapper = entry.getValue();
+            final Class<? extends Annotation> column = (mapper instanceof AbstractAnnotatedArgumentMapper)
+                    ? ((AbstractAnnotatedArgumentMapper<?, ?>) mapper).getAnnotationType()
+                    : BY_TYPE_ALONE;
+            builders.row(entry.getKey()).computeIfAbsent(column, key -> ImmutableList.builder()).add(mapper);
+        }
+
+        return ImmutableTable.copyOf(Tables.transformValues(builders, ImmutableList.Builder::build));
+    }
+
+    /**
+     * Creates the application's argument mappers, in mapper class name order, each with the parameter type it
+     * resolves.
+     */
     @SuppressWarnings("unchecked")
-    private <T extends AbstractControllerArgumentMapper<?>> ImmutableMultimap<Class<?>,
-            AbstractControllerArgumentMapper<?>> buildArgumentMapperTable(
+    private <T extends AbstractControllerArgumentMapper<?>> List<Pair<Class<?>, AbstractControllerArgumentMapper<?>>>
+            buildArgumentMappers(
             final Set<Class<?>> mapperSet) {
-        // Using a LinkedHashMultimap internally because insertion order is very important in this case: the
-        // mappers for a type are asked in order, and the first to resolve the argument wins. The application's are
-        // in mapper class name order, so that order is the same on every run.
-        final Multimap<Class<?>, AbstractControllerArgumentMapper<?>> mappers = LinkedHashMultimap.create();
+        final List<Pair<Class<?>, AbstractControllerArgumentMapper<?>>> mappers = Lists.newArrayList();
         // Filter the incoming mapper set to only argument mappers.
         final List<Class<T>> filtered = Lists.newArrayList();
         for (final Class<?> mapper : mapperSet) {
@@ -276,6 +239,7 @@ public final class MapperTable {
                 filtered.add((Class<T>) mapper);
             }
         }
+
         filtered.sort(Comparator.comparing(Class::getName));
         LOG.debug("Found {} argument mappers annotated with @{}", filtered.size(), MAPPER_ANNOTATION_SN);
         // For each discovered mapper class...
@@ -305,8 +269,9 @@ public final class MapperTable {
                         throw new CuracaoException("Could not resolve mapper generic type arguments on controller "
                                 + "argument mapper: " + mapper.getCanonicalName());
                     }
-                    // Note the key in the map is the parameterized generic type hanging off the mapper.
-                    mappers.put(mapperGenericType, instance);
+
+                    // The parameterized generic type hanging off the mapper is the parameter type it resolves.
+                    mappers.add(Pair.of(mapperGenericType, instance));
                 } else {
                     throw new CuracaoException("Failed to identify the generic type arguments on controller "
                             + "argument mapper: " + mapper.getCanonicalName());
@@ -318,10 +283,8 @@ public final class MapperTable {
                 LOG.error("Failed to instantiate mapper instance: {}", mapper.getCanonicalName(), e);
             }
         }
-        // Add the "default" mappers to the ~end~ of the immutable hash multi map. This essentially means that default
-        // argument mappers (the ones provided by this library) are found & called after any user registered mappers.
-        mappers.putAll(DEFAULT_ARG_MAPPERS);
-        return ImmutableMultimap.copyOf(mappers);
+
+        return mappers;
     }
 
     @SuppressWarnings("unchecked")
@@ -337,6 +300,7 @@ public final class MapperTable {
                 filtered.add((Class<T>) mapper);
             }
         }
+
         filtered.sort(Comparator.comparing(Class::getName));
 
         LOG.debug("Found {} return type mappers annotated with @{}", filtered.size(), MAPPER_ANNOTATION_SN);
@@ -368,12 +332,14 @@ public final class MapperTable {
                         throw new CuracaoException("Could not resolve mapper generic type arguments on return "
                                 + "type mapper: " + mapper.getCanonicalName());
                     }
+
                     final AbstractControllerReturnTypeMapper<?> existing = mappers.get(mapperGenericType);
                     if (existing != null) {
                         throw new ComponentConfigurationException("Return type mappers "
                                 + existing.getClass().getName() + " and " + mapper.getName() + " both render "
                                 + mapperGenericType.getName() + "; keep one.");
                     }
+
                     // Note the key in the map is the parameterized generic type hanging off the mapper.
                     mappers.put(mapperGenericType, instance);
                 } else {
@@ -387,6 +353,7 @@ public final class MapperTable {
                 LOG.error("Failed to instantiate mapper instance: {}", mapper.getCanonicalName(), e);
             }
         }
+
         // https://github.com/markkolich/curacao/issues/9
         // Curacao's built-in mappers are kept apart, and consulted only when none of these renders a type, so an
         // application's mapper always wins over a built-in one.
@@ -444,6 +411,7 @@ public final class MapperTable {
             while (resolvedTypes.containsKey(baseType)) {
                 baseType = resolvedTypes.get(baseType);
             }
+
             typeArgumentsAsClasses.add(getClass(baseType));
         }
 

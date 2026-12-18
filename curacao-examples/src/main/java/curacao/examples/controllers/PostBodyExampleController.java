@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -54,9 +54,11 @@ public final class PostBodyExampleController {
         for (final Map.Entry<String, String> entry : post.entries()) {
             sb.append(entry.getKey()).append(" -> ").append(entry.getValue()).append(LINE_SEPARATOR_UNIX);
         }
+
         sb.append("---------------------\n").append(rawBody).append("\n");
         sb.append("---------------------\n").append(data).append("\n");
         sb.append("---------------------\n").append(Arrays.toString(body));
+
         return sb.toString();
     }
 

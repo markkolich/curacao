@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -69,8 +69,12 @@ public interface McpPromptMessage {
         private static final String TYPE = "type";
         private static final String TEXT = "text";
 
-        private Role role_ = Role.USER;
+        private Role role_;
         private String text_;
+
+        public Builder() {
+            role_ = Role.USER;
+        }
 
         /**
          * Who the message is from; defaults to {@link Role#USER}.

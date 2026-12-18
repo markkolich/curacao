@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -85,9 +85,9 @@ public interface FreeMarkerContent {
          * because of the duplicate keys. This is expected and avoids bugs/mistakes in creating the
          * internal data map.
          */
-        private final ImmutableMap.Builder<String, Object> dataMap_ = ImmutableMap.builder();
+        private final ImmutableMap.Builder<String, Object> dataMap_;
 
-        private final ImmutableList.Builder<TextTransformer> transformers_ = ImmutableList.builder();
+        private final ImmutableList.Builder<TextTransformer> transformers_;
 
         public Builder(
                 final String templateName,
@@ -96,7 +96,10 @@ public interface FreeMarkerContent {
             templateName_ = checkNotNull(templateName, "Template name cannot be null.");
             mediaType_ = checkNotNull(mediaType, "Media type cannot be null.");
             checkState(status >= SC_OK, "HTTP response status attached to template cannot be < " + SC_OK);
+
             status_ = status;
+            dataMap_ = ImmutableMap.builder();
+            transformers_ = ImmutableList.builder();
         }
 
         public Builder(
@@ -122,15 +125,13 @@ public interface FreeMarkerContent {
             if (name != null && value != null) {
                 dataMap_.put(name, value);
             }
+
             return this;
         }
 
         /**
-         * Adds transformers to run, in order, on the rendered body. Calling this more than once
-         * appends to the transformers already added.
-         *
-         * @param transformers the transformers to run, in order
-         * @return this builder
+         * Adds the given {@code transformers}, to run in order on the rendered body, and returns
+         * this builder. Calling this more than once appends to the transformers already added.
          */
         public Builder withTransformers(
                 @Nonnull final TextTransformer... transformers) {
@@ -141,6 +142,7 @@ public interface FreeMarkerContent {
         public FreeMarkerContent build() {
             final Map<String, Object> dataMap = dataMap_.build();
             final List<TextTransformer> transformers = transformers_.build();
+
             return new FreeMarkerContent() {
                 @Override
                 public String getTemplateName() {

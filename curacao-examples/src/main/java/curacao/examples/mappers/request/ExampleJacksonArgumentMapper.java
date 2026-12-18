@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,14 +30,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import curacao.annotations.Injectable;
 import curacao.annotations.Mapper;
 import curacao.examples.components.JacksonComponent;
-import curacao.examples.entities.ExampleJacksonEntity;
+import curacao.examples.entities.ExampleJacksonRequestEntity;
 import curacao.mappers.request.types.body.AbstractInputStreamReaderRequestBodyMapper;
 
 import java.io.InputStreamReader;
 
 @Mapper
 public final class ExampleJacksonArgumentMapper
-        extends AbstractInputStreamReaderRequestBodyMapper<ExampleJacksonEntity> {
+        extends AbstractInputStreamReaderRequestBodyMapper<ExampleJacksonRequestEntity> {
 
     private final ObjectMapper mapper_;
 
@@ -48,9 +48,9 @@ public final class ExampleJacksonArgumentMapper
     }
 
     @Override
-    public ExampleJacksonEntity resolveWithReader(
+    public ExampleJacksonRequestEntity resolveWithReader(
             final InputStreamReader reader) throws Exception {
-        return mapper_.readValue(reader, ExampleJacksonEntity.class);
+        return mapper_.readValue(reader, ExampleJacksonRequestEntity.class);
     }
 
 }

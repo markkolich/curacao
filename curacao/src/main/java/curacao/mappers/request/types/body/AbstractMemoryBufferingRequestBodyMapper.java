@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -62,6 +62,7 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
         if (!(annotation instanceof RequestBody)) {
             return null;
         }
+
         final RequestBody rb = (RequestBody) annotation;
         // If this request context already has a copy of the request body
         // in memory, then we should not attempt to "re-buffer" it. We can
@@ -71,13 +72,13 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
             // No pre-buffered body was attached to the request context. We
             // should attempt to buffer one.
             final HttpRequest request = ctx.getRequest();
-            final long maxLength = (rb.maxSizeInBytes() > 0L) ?
+            final long maxLength = (rb.maxSizeInBytes() > 0L)
                     // If the RequestBody annotation specified a maximum body
                     // size in bytes, then we should honor that here.
-                    rb.maxSizeInBytes() :
+                    ? rb.maxSizeInBytes()
                     // Otherwise, default to what's been globally configured in
                     // the app configuration.
-                    DEFAULT_MAX_REQUEST_BODY_SIZE_BYTES;
+                    : DEFAULT_MAX_REQUEST_BODY_SIZE_BYTES;
             // Sigh, blocking I/O (for now).
             try (InputStream is = request.getInputStream()) {
                 final long contentLength = request.getContentLengthLong();
@@ -86,6 +87,7 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
                     // Content-Length was specified, and it's larger than the maximum request body size supported.
                     throw tooLarge(contentLength + "-bytes", maxLength);
                 }
+
                 final long readLimit;
                 if (contentLength != -1L) {
                     readLimit = contentLength;
@@ -97,6 +99,7 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
                     // No Content-Length, and the config places no limit on the body size: copy all of it.
                     readLimit = Long.MAX_VALUE;
                 }
+
                 // Note we're using a limited input stream that intentionally
                 // limits the number of bytes read by reading N-bytes, then
                 // stops. This prevents us from filling up too many buffers
@@ -106,11 +109,13 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
                 if (limited && body.length > maxLength) {
                     throw tooLarge("more than " + maxLength + "-bytes", maxLength);
                 }
+
                 // Cache the freshly buffered body byte[] array to the request
                 // context for other mappers to pick up if needed.
                 CuracaoContext.Extensions.setBody(ctx, body);
             }
         }
+
         return resolveWithBody(rb, ctx, body);
     }
 
@@ -138,14 +143,15 @@ public abstract class AbstractMemoryBufferingRequestBodyMapper<T>
     @Nonnull
     protected static Charset getRequestEncoding(
             final CuracaoContext context) {
-        String encoding = null;
-        if ((encoding = context.getRequest().getCharacterEncoding()) == null) {
+        String encoding = context.getRequest().getCharacterEncoding();
+        if (encoding == null) {
             // The "default charset" is configurable although HTTP/1.1 says the
             // default, if not specified, is ISO-8859-1. We acknowledge that's
             // incredibly lame, so we default to "UTF-8" via configuration and
             // let the app override that if it wants to use something else.
             encoding = DEFAULT_HTTP_REQUEST_CHARSET;
         }
+
         try {
             return Charset.forName(encoding);
         } catch (final IllegalCharsetNameException | UnsupportedCharsetException e) {

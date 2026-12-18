@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,8 +26,13 @@
 
 package curacao.exceptions;
 
-import curacao.entities.CuracaoEntity;
-import curacao.entities.empty.StatusCodeOnlyCuracaoEntity;
+import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.Multimap;
+import curacao.entities.ResponseEntity;
+
+import javax.annotation.Nonnull;
+
+import static com.google.common.base.Preconditions.checkNotNull;
 
 public class CuracaoException extends RuntimeException {
 
@@ -48,51 +53,86 @@ public class CuracaoException extends RuntimeException {
     }
 
     /**
-     * A {@link CuracaoException} with an attached entity that represents the exception case.
-     * Typically, the enclosed entity will be written out to an error response.
+     * A {@link CuracaoException} sent with an HTTP status and, optionally, headers: a 404, say, or a 401 with its
+     * "WWW-Authenticate" challenge. It carries no body. Curacao sends it as its status and headers, with no body;
+     * a response mapper of the application's for it can send a body as well, keeping the status and headers, much
+     * as Spring's {@code ResponseStatusException} or Jersey's {@code WebApplicationException}:
+     *
+     * <pre>{@code
+     * final ResponseEntity<ApiError> error = exception.toResponseEntity().body(new ApiError(exception.getMessage()));
+     * renderEntity(response, JacksonEntity.of(mapper_, error));
+     * }</pre>
+     *
+     * <p>{@code WithStatus(status, message)} and {@code WithStatus(status, cause)} both take two arguments, so a call
+     * that passes a literal {@code null} as the second, {@code new WithStatus(404, null)} or
+     * {@code super(status, null)}, is ambiguous and doesn't compile: pass a typed variable, or cast the null to
+     * {@code String} or {@code Exception}.</p>
      */
-    public static class WithEntity extends CuracaoException {
+    public static class WithStatus extends CuracaoException {
 
-        protected final CuracaoEntity entity_;
+        private static final long serialVersionUID = 1L;
 
-        public WithEntity(
-                final CuracaoEntity entity,
+        private final int status_;
+        private final ImmutableListMultimap<String, String> headers_;
+
+        public WithStatus(
+                final int status,
+                final Multimap<String, String> headers,
                 final String message,
                 final Exception cause) {
             super(message, cause);
-            entity_ = entity;
+            status_ = status;
+            headers_ = ImmutableListMultimap.copyOf(checkNotNull(headers, "Headers cannot be null."));
         }
 
-        public WithEntity(
-                final CuracaoEntity entity,
-                final Exception cause) {
-            this(entity, null, cause);
+        public WithStatus(
+                final int status,
+                final Multimap<String, String> headers,
+                final String message) {
+            this(status, headers, message, null);
         }
-
-        public final CuracaoEntity getEntity() {
-            return entity_;
-        }
-
-    }
-
-    /**
-     * A {@link CuracaoException} with a corresponding HTTP status code, sometimes called an HTTP response code.
-     * This exception class is to be used when only an HTTP response/status code is to be sent back to the
-     * consumer/client. That is, no response body will be rendered (Content-Length will be zero).
-     */
-    public static class WithStatus extends WithEntity {
 
         public WithStatus(
                 final int status,
                 final String message,
                 final Exception cause) {
-            super(new StatusCodeOnlyCuracaoEntity(status), message, cause);
+            this(status, ImmutableListMultimap.of(), message, cause);
+        }
+
+        public WithStatus(
+                final int status,
+                final String message) {
+            this(status, ImmutableListMultimap.of(), message, null);
         }
 
         public WithStatus(
                 final int status,
                 final Exception cause) {
             this(status, null, cause);
+        }
+
+        /**
+         * The status the exception is sent with.
+         */
+        public final int getStatus() {
+            return status_;
+        }
+
+        /**
+         * The headers the exception is sent with, by name. Never null: none is an empty map. It's an immutable copy
+         * of those given, equal to any multimap with the same entries.
+         */
+        @Nonnull
+        public final Multimap<String, String> getHeaders() {
+            return headers_;
+        }
+
+        /**
+         * A builder for a response with the exception's status and headers, to give it a body:
+         * {@code toResponseEntity().body(error)}, or {@code build()} for none.
+         */
+        public final ResponseEntity.Builder toResponseEntity() {
+            return ResponseEntity.status(status_).headers(headers_);
         }
 
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -38,6 +38,10 @@ public final class ContentTypes {
 
     private static final String CONTENT_TYPES = "http.content-types";
 
+    private ContentTypes() {
+        // Cannot instantiate
+    }
+
     public static String getContentTypeForExtension(
             final String ext,
             final String defaultValue) {
@@ -47,6 +51,7 @@ public final class ContentTypes {
         } catch (final Exception e) {
             LOG.debug("Exception while loading content-type for extension: {}", ext, e);
         }
+
         return contentType;
     }
 

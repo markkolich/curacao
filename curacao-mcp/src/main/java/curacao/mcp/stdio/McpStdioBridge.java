@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -127,10 +127,11 @@ public final class McpStdioBridge {
         try {
             commandLine.parseArgs(args);
         } catch (final CommandLine.ParameterException e) {
-            System.err.println(e.getMessage());
+            log(e.getMessage());
             commandLine.usage(System.err);
             System.exit(2);
         }
+
         if (commandLine.isUsageHelpRequested()) {
             // To stderr, like everything that isn't a protocol message.
             commandLine.usage(System.err);
@@ -141,7 +142,7 @@ public final class McpStdioBridge {
                 .setConnectTimeout(Duration.ofSeconds(arguments.connectTimeoutSeconds_))
                 .setRequestTimeout(Duration.ofSeconds(arguments.requestTimeoutSeconds_))
                 .build();
-        System.err.println("MCP bridge: forwarding to " + bridge.endpoint_);
+        log("MCP bridge: forwarding to " + bridge.endpoint_);
         bridge.run(System.in, stdout);
     }
 
@@ -164,14 +165,16 @@ public final class McpStdioBridge {
                     inFlight.add(forwarded);
                     forwarded.whenComplete((ignored, e) -> inFlight.remove(forwarded));
                 }
+
                 line = reader.readLine();
             }
         }
+
         try {
             CompletableFuture.allOf(inFlight.toArray(new CompletableFuture<?>[0]))
                     .get(requestTimeout_.toMillis(), TimeUnit.MILLISECONDS);
         } catch (final TimeoutException e) {
-            System.err.println("MCP bridge: gave up waiting for " + inFlight.size() + " replies.");
+            log("MCP bridge: gave up waiting for " + inFlight.size() + " replies.");
         }
     }
 
@@ -190,7 +193,7 @@ public final class McpStdioBridge {
                     final Throwable cause = (e instanceof CompletionException && e.getCause() != null)
                             ? e.getCause() : e;
                     // The full trace goes to stderr only; the reply carries a one-line reason.
-                    System.err.println("MCP bridge: request failed: " + ExceptionUtils.getStackTrace(cause));
+                    log("MCP bridge: request failed: " + ExceptionUtils.getStackTrace(cause));
                     fail(message, "The MCP server isn't reachable at " + endpoint_ + "; start it and try again. ("
                             + cause + ")", out);
                     return null;
@@ -220,7 +223,7 @@ public final class McpStdioBridge {
             final String message,
             final String reason,
             final PrintStream out) {
-        System.err.println("MCP bridge: " + reason);
+        log("MCP bridge: " + reason);
         try {
             final JsonNode id = MAPPER.readTree(message).get(ID);
             if (id != null && !id.isNull()) {
@@ -230,7 +233,7 @@ public final class McpStdioBridge {
                 write(reply.toString(), out);
             }
         } catch (final Exception e) {
-            System.err.println("MCP bridge: unreadable message: " + message);
+            log("MCP bridge: unreadable message: " + message);
         }
     }
 
@@ -240,6 +243,16 @@ public final class McpStdioBridge {
         synchronized (out) {
             out.println(line);
         }
+    }
+
+    /**
+     * Writes a diagnostic line to stderr, since stdout carries only protocol messages.
+     */
+    // The bridge is a command-line program with no logging framework of its own: stderr is its log.
+    @SuppressWarnings("PMD.SystemPrintln")
+    private static void log(
+            final String line) {
+        System.err.println(line);
     }
 
     /**
@@ -269,17 +282,18 @@ public final class McpStdioBridge {
 
         private final URI endpoint_;
 
-        private Duration connectTimeout_ = DEFAULT_CONNECT_TIMEOUT;
-        private Duration requestTimeout_ = DEFAULT_REQUEST_TIMEOUT;
+        private Duration connectTimeout_;
+        private Duration requestTimeout_;
 
         /**
-         * A builder for a bridge to this MCP endpoint.
-         *
-         * @param endpoint the MCP server's Streamable HTTP endpoint
+         * A builder for a bridge to this {@code endpoint}, the MCP server's Streamable HTTP
+         * endpoint.
          */
         public Builder(
                 @Nonnull final URI endpoint) {
             endpoint_ = checkNotNull(endpoint, "Endpoint cannot be null.");
+            connectTimeout_ = DEFAULT_CONNECT_TIMEOUT;
+            requestTimeout_ = DEFAULT_REQUEST_TIMEOUT;
         }
 
         public Builder setConnectTimeout(

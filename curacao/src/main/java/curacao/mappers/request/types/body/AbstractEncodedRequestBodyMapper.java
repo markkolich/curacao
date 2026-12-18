@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -78,89 +78,113 @@ public abstract class AbstractEncodedRequestBodyMapper<T>
                 }
             }
         }
+
         return result.build();
     }
 
     private static Map.Entry<String, String> getNextNameValuePair(
             final StringBuffer buffer,
             final Cursor cursor) {
-        boolean terminated = false;
-
-        int pos = cursor.getPosition();
         final int indexFrom = cursor.getPosition();
         final int indexTo = cursor.getUpperBound();
 
         // Find name
-        String name = null;
-        while (pos < indexTo) {
-            final char ch = buffer.charAt(pos);
-            if (ch == KEY_VALUE_EQUALS) {
-                break;
-            }
-            if (ch == DELIMITER) {
-                terminated = true;
-                break;
-            }
-            pos++;
-        }
-
-        if (pos == indexTo) {
-            terminated = true;
-            name = buffer.substring(indexFrom, indexTo).trim();
-        } else {
-            name = buffer.substring(indexFrom, pos).trim();
-            pos++;
-        }
-
-        if (terminated) {
-            cursor.updatePosition(pos);
+        final int nameEnd = endOfName(buffer, indexFrom, indexTo);
+        final String name = buffer.substring(indexFrom, nameEnd).trim();
+        if (nameEnd == indexTo) {
+            cursor.updatePosition(indexTo);
+            return Maps.immutableEntry(name, null);
+        } else if (buffer.charAt(nameEnd) == DELIMITER) {
+            // A name with no value: skip past the delimiter.
+            cursor.updatePosition(nameEnd + 1);
             return Maps.immutableEntry(name, null);
         }
 
-        // Find value
-        int i1 = pos;
+        // Find value, after the "="
+        final int valueStart = nameEnd + 1;
+        final int valueEnd = endOfValue(buffer, valueStart, indexTo);
+        final String value = trimmedValue(buffer, valueStart, valueEnd);
+        // Skip past the delimiter that ended the value, if one did.
+        cursor.updatePosition((valueEnd < indexTo) ? valueEnd + 1 : valueEnd);
 
+        return Maps.immutableEntry(name, value);
+    }
+
+    /**
+     * The index of the {@code =} or the delimiter that ends the name starting at {@code from}, or {@code to} if
+     * neither does.
+     */
+    private static int endOfName(
+            final StringBuffer buffer,
+            final int from,
+            final int to) {
+        for (int pos = from; pos < to; pos++) {
+            final char ch = buffer.charAt(pos);
+            if (ch == KEY_VALUE_EQUALS || ch == DELIMITER) {
+                return pos;
+            }
+        }
+
+        return to;
+    }
+
+    /**
+     * The index of the delimiter that ends the value starting at {@code from}, or {@code to} if none does. A
+     * delimiter inside double quotes doesn't count, and inside quotes a backslash escapes the next character.
+     */
+    private static int endOfValue(
+            final StringBuffer buffer,
+            final int from,
+            final int to) {
         boolean quoted = false;
         boolean escaped = false;
-        while (pos < indexTo) {
+        for (int pos = from; pos < to; pos++) {
             final char ch = buffer.charAt(pos);
             if (ch == VALUE_DOUBLE_QUOTE && !escaped) {
                 quoted = !quoted;
             }
+
             if (!quoted && !escaped && ch == DELIMITER) {
-                terminated = true;
-                break;
+                return pos;
             }
+
             if (escaped) {
                 escaped = false;
             } else {
                 escaped = quoted && ch == '\\';
             }
-            pos++;
         }
 
-        int i2 = pos;
+        return to;
+    }
+
+    /**
+     * The value between {@code from} and {@code to}, without leading or trailing white space, and without the
+     * double quotes around it, if it has them.
+     */
+    private static String trimmedValue(
+            final StringBuffer buffer,
+            final int from,
+            final int to) {
+        int i1 = from;
+        int i2 = to;
         // Trim leading white space
-        while (i1 < i2 && (Whitespace.isWhitespace(buffer.charAt(i1)))) {
+        while (i1 < i2 && Whitespace.isWhitespace(buffer.charAt(i1))) {
             i1++;
         }
+
         // Trim trailing white space
-        while ((i2 > i1) && (Whitespace.isWhitespace(buffer.charAt(i2 - 1)))) {
+        while (i2 > i1 && Whitespace.isWhitespace(buffer.charAt(i2 - 1))) {
             i2--;
         }
+
         // Strip away quotes if necessary
-        if (((i2 - i1) >= 2) && (buffer.charAt(i1) == '"')
-                && (buffer.charAt(i2 - 1) == '"')) {
+        if (i2 - i1 >= 2 && buffer.charAt(i1) == '"' && buffer.charAt(i2 - 1) == '"') {
             i1++;
             i2--;
         }
 
-        final String value = buffer.substring(i1, i2);
-        if (terminated) {
-            pos++;
-        }
-        cursor.updatePosition(pos);
-        return Maps.immutableEntry(name, value);
+        return buffer.substring(i1, i2);
     }
 
     private static final class Whitespace {
@@ -189,6 +213,7 @@ public abstract class AbstractEncodedRequestBodyMapper<T>
             checkArgument(lowerBound >= 0, "Lower bound cannot be negative.");
             checkArgument(lowerBound < upperBound, "Lower bound cannot "
                     + "be greater than upper bound.");
+
             lowerBound_ = lowerBound;
             upperBound_ = upperBound;
             position_ = lowerBound;
@@ -213,6 +238,7 @@ public abstract class AbstractEncodedRequestBodyMapper<T>
                     + " < lowerBound: " + lowerBound_);
             checkArgument(pos <= upperBound_, "pos: " + pos
                     + " > upperBound: " + upperBound_);
+
             position_ = pos;
         }
 

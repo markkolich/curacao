@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -47,7 +47,7 @@ public final class TimerAwareFutureCallback implements FutureCallback<Object> {
 
     public TimerAwareFutureCallback(
             @Nonnull final CuracaoContext ctx) {
-        ctx_ = checkNotNull(ctx, "Curacao context cannot be null");
+        ctx_ = checkNotNull(ctx, "Curacao context cannot be null.");
         delegate_ = new ReturnTypeMapperCallbackHandler(ctx_);
     }
 

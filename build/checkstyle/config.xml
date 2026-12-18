@@ -11,10 +11,14 @@
  \___|_| |_|\___|\___|_|\_\___/\__|\__, |_|\___|
                                    |___/
 
-A Checkstyle configuration that closely mimics the coding conventions
-found in the Java Google Style Guide:
+Curacao's Checkstyle rules: the standard Checkstyle checks of kolich-build-config 1.4.4
+(kolich/checkstyle/config.xml in kolich-parent), configured as it configures them, plus a
+few of Curacao's own regular expressions at the end.
 
-https://google.github.io/styleguide/javaguide.html
+Left out on purpose: kolich-build-config's own Java checks, the checks it writes as XPath
+queries or regular expressions with an id, and its ImportControl. Those encode how an
+application is built (builders, entities, routes, layers, tests), and Curacao is a library
+whose classes and builders are meant to be extended and called by such applications.
 
 -->
 <module name="Checker">
@@ -52,10 +56,20 @@ https://google.github.io/styleguide/javaguide.html
         Line length restrictions do not apply to:
            - package statements
            - import statements
-           - lengthy paths used in @RequestMapping annotations
+           - lengthy paths used in @RequestMapping or @Route annotations
            - URIs that may appear in string constants or Javadocs
         -->
-        <property name="ignorePattern" value="^package.*|^import.*|^\s+(@RequestMapping\()?value = .*|\a href|href|http://|https://|ftp://"/>
+        <property name="ignorePattern" value="^package.*|^import.*|^\s+(@(RequestMapping|Route)\()?value = .*|^\s+@(RequestMapping|Route)\(&quot;.*|\a href|href|http://|https://|ftp://"/>
+    </module>
+
+    <!--
+        ======================================================================
+        Layout: blank lines around bodies.
+        ======================================================================
+    -->
+
+    <module name="FileLength">
+        <property name="max" value="500"/>
     </module>
 
     <module name="TreeWalker">
@@ -70,7 +84,12 @@ https://google.github.io/styleguide/javaguide.html
             <property name="allowByTailComment" value="true"/>
             <property name="allowNonPrintableEscapes" value="true"/>
         </module>
-        <!--module name="AvoidStarImport"/-->
+        <!-- A star import is allowed for a package, never for a class's static members. -->
+        <module name="AvoidStarImport">
+            <property name="id" value="NoStaticStarImport"/>
+            <property name="allowClassImports" value="true"/>
+            <property name="allowStaticMemberImports" value="false"/>
+        </module>
         <module name="OneTopLevelClass"/>
         <module name="NoLineWrap"/>
         <module name="EmptyBlock">
@@ -190,7 +209,6 @@ https://google.github.io/styleguide/javaguide.html
             <property name="option" value="NL"/>
             <property name="tokens" value="BAND, BOR, BSR, BXOR, DIV, EQUAL, GE, GT, LAND, LE, LITERAL_INSTANCEOF, LOR, LT, MINUS, MOD, NOT_EQUAL, PLUS, SL, SR, STAR, METHOD_REF "/>
         </module>
-        <module name="AnnotationLocation"/>
         <module name="NonEmptyAtclauseDescription"/>
         <module name="JavadocTagContinuationIndentation"/>
         <module name="SummaryJavadocCheck">
@@ -227,6 +245,15 @@ https://google.github.io/styleguide/javaguide.html
             <property name="tokens" value="VARIABLE_DEF, PARAMETER_DEF"/>
             <property name="validateEnhancedForLoopVariable" value="true"/>
         </module>
+        <!-- Imports: everything else, then javax, then java, then static; sorted within each group. -->
+        <module name="CustomImportOrder">
+            <property name="customImportOrderRules" value="THIRD_PARTY_PACKAGE###SPECIAL_IMPORTS###STANDARD_JAVA_PACKAGE###STATIC"/>
+            <property name="specialImportsRegExp" value="^javax\."/>
+            <property name="standardPackageRegExp" value="^java\."/>
+            <property name="thirdPartyPackageRegExp" value=".*"/>
+            <property name="sortImportsInGroupAlphabetically" value="true"/>
+            <property name="separateLineBetweenGroups" value="false"/>
+        </module>
         <module name="RedundantImport"/>
         <module name="UnusedImports"/>
         <module name="IllegalImport">
@@ -236,7 +263,8 @@ https://google.github.io/styleguide/javaguide.html
             <property name="illegalPkgs" value="^java\.util\.logging.*, ^org\.apache\.commons\.collections(?!4\.).*, ^org\.apache\.commons\.lang(?!3\.).*"/>
             <!-- Use java.nio.charset.StandardCharsets instead. -->
             <!-- Use java.util.Optional instead. -->
-            <property name="illegalClasses" value="^com\.google\.common\.base\.(Charsets|Optional).*"/>
+            <!-- Use Guava's immutable collectors instead of statically importing the JDK's (see below). -->
+            <property name="illegalClasses" value="^com\.google\.common\.base\.(Charsets|Optional).*, ^java\.util\.stream\.Collectors\.(toList|toSet|toMap|toUnmodifiableList|toUnmodifiableSet|toUnmodifiableMap|toCollection)$"/>
             <!--
                 Use regexes to match illegal packages and classes, see:
                 https://github.com/checkstyle/checkstyle/issues/4954#issuecomment-368251186
@@ -255,6 +283,129 @@ https://google.github.io/styleguide/javaguide.html
             <property name="illegalPattern" value="true"/>
             <property name="message" value="Trailing whitespace"/>
         </module>
+
+        <!--
+            ======================================================================
+            Types and members.
+            ======================================================================
+        -->
+
+        <!-- Static fields, instance fields, constructors, then methods. -->
+        <module name="DeclarationOrder">
+            <property name="ignoreModifiers" value="true"/>
+        </module>
+        <module name="ConstructorsDeclarationGrouping"/>
+        <module name="HideUtilityClassConstructor"/>
+        <module name="MutableException"/>
+        <module name="InterfaceIsType"/>
+        <module name="OuterTypeNumber"/>
+        <!-- Each annotation on a declaration gets its own line. -->
+        <module name="AnnotationLocation">
+            <property name="id" value="AnnotationOnItsOwnLine"/>
+            <property name="allowSamelineSingleParameterlessAnnotation" value="false"/>
+        </module>
+
+        <!--
+            ======================================================================
+            Statements and expressions.
+            ======================================================================
+        -->
+
+        <!-- Guava's immutable collections and factories instead of the JDK constructors. -->
+        <module name="IllegalInstantiation">
+            <property name="classes" value="java.util.ArrayList, java.util.LinkedList, java.util.HashMap, java.util.LinkedHashMap, java.util.TreeMap, java.util.HashSet, java.util.LinkedHashSet, java.util.TreeSet"/>
+        </module>
+        <module name="IllegalType"/>
+        <module name="CatchParameterName">
+            <property name="format" value="^[ef_]$"/>
+        </module>
+        <!-- "x -> ...", not "(x) -> ...". -->
+        <module name="UnnecessaryParentheses">
+            <property name="tokens" value="LAMBDA"/>
+        </module>
+        <!-- A wrapped assignment breaks after the "=", and a wrapped conditional before the "?" and ":". -->
+        <module name="OperatorWrap">
+            <property name="id" value="AssignmentWrap"/>
+            <property name="option" value="eol"/>
+            <property name="tokens" value="ASSIGN, PLUS_ASSIGN, MINUS_ASSIGN, STAR_ASSIGN, DIV_ASSIGN, MOD_ASSIGN, BAND_ASSIGN, BOR_ASSIGN, BXOR_ASSIGN, SL_ASSIGN, SR_ASSIGN, BSR_ASSIGN"/>
+        </module>
+        <module name="OperatorWrap">
+            <property name="id" value="ConditionalWrap"/>
+            <property name="option" value="NL"/>
+            <property name="tokens" value="QUESTION, COLON"/>
+        </module>
+        <module name="StringLiteralEquality"/>
+        <module name="SimplifyBooleanExpression"/>
+        <module name="SimplifyBooleanReturn"/>
+        <module name="InnerAssignment"/>
+        <module name="ParameterAssignment"/>
+        <module name="HiddenField"/>
+        <module name="UnusedLocalVariable"/>
+        <module name="DefaultComesLast"/>
+        <module name="NoClone"/>
+        <module name="AvoidDoubleBraceInitialization"/>
+        <module name="AvoidNoArgumentSuperConstructorCall"/>
+        <module name="IllegalThrows"/>
+        <module name="ThrowsCount">
+            <property name="max" value="1"/>
+        </module>
+        <module name="TypecastParenPad"/>
+        <module name="EmptyForIteratorPad"/>
+        <module name="UnnecessarySemicolonInEnumeration"/>
+        <module name="UnnecessarySemicolonAfterTypeMemberDeclaration"/>
+        <module name="UnnecessarySemicolonAfterOuterTypeDeclaration"/>
+        <module name="UnnecessarySemicolonInTryWithResources"/>
+        <module name="LambdaParameterName"/>
+        <module name="PatternVariableName"/>
+
+        <!-- Work left to do is not recorded in the code. -->
+        <module name="TodoComment">
+            <property name="id" value="NoTodoComment"/>
+            <property name="format" value="\b(TODO|FIXME|XXX)\b"/>
+        </module>
+        <module name="InvalidJavadocPosition"/>
+        <module name="JavadocMissingLeadingAsterisk"/>
+        <module name="JavadocMissingWhitespaceAfterAsterisk"/>
+        <module name="JavadocContentLocation"/>
+
+        <!--
+            ======================================================================
+            Size and complexity ceilings.
+            ======================================================================
+        -->
+
+        <module name="NestedIfDepth">
+            <property name="max" value="2"/>
+        </module>
+        <module name="NestedTryDepth">
+            <property name="max" value="1"/>
+        </module>
+        <module name="NestedForDepth">
+            <property name="max" value="1"/>
+        </module>
+        <module name="BooleanExpressionComplexity">
+            <property name="max" value="3"/>
+        </module>
+        <module name="CyclomaticComplexity">
+            <property name="max" value="15"/>
+        </module>
+        <module name="MethodLength">
+            <property name="max" value="100"/>
+        </module>
+        <module name="AnonInnerLength">
+            <property name="max" value="60"/>
+        </module>
+        <module name="ParameterNumber">
+            <property name="max" value="8"/>
+            <property name="tokens" value="METHOD_DEF"/>
+        </module>
+        <module name="ParameterNumber">
+            <property name="id" value="ConstructorParameterNumber"/>
+            <property name="max" value="12"/>
+            <property name="tokens" value="CTOR_DEF"/>
+        </module>
+
+        <!-- Curacao's own rules, kept from its configuration before 9.0.0. -->
         <!--
             Require all non-exception classes to be declared final.
 

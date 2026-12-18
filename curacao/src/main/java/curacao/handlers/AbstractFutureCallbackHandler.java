@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -60,7 +60,7 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
             if (result != null) {
                 successAndComplete(result);
             }
-        } catch (final Throwable t) {
+        } catch (final Throwable e) {
             // There's very little that could be done at this point to "salvage" the response going back to the
             // client. Even if we did try and reset the HTTP response status code to indicate error, that may fail
             // given the renderer could have already set the status and may have sent some data down to the client.
@@ -68,10 +68,10 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
             // some data, it's impossible for the renderer (or even this library) to go back and reset/change the
             // response code with the client once that status has already been sent.
             if (LOG.isDebugEnabled()) {
-                LOG.debug("Failed miserably to render 'success' response; abandoning!", t);
+                LOG.debug("Failed miserably to render 'success' response; abandoning!", e);
             } else if (LOG.isWarnEnabled()) {
                 LOG.warn("Failed miserably to render 'success' response; abandoning! (type={}, message={})",
-                        t.getClass().getCanonicalName(), t.getMessage());
+                        e.getClass().getCanonicalName(), e.getMessage());
             }
         }
     }
@@ -93,7 +93,7 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
             }
 
             failureAndComplete(cause);
-        } catch (final Throwable t) {
+        } catch (final Throwable e) {
             // There's very little that could be done at this point to "salvage" the response going back to the
             // client. Even if we did try and reset the HTTP response status code to indicate error, that may fail
             // given the renderer could have already set the status and may have sent some data down to the client.
@@ -101,10 +101,10 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
             // some data, it's impossible for the renderer (or even this library) to go back and reset/change the
             // response code with the client once that status has already been sent.
             if (LOG.isDebugEnabled()) {
-                LOG.debug("Failed miserably to render 'failure' response; abandoning!", t);
+                LOG.debug("Failed miserably to render 'failure' response; abandoning!", e);
             } else if (LOG.isWarnEnabled()) {
                 LOG.warn("Failed miserably to render 'failure' response; abandoning! (type={}, message={})",
-                        t.getClass().getCanonicalName(), t.getMessage());
+                        e.getClass().getCanonicalName(), e.getMessage());
             }
         }
     }

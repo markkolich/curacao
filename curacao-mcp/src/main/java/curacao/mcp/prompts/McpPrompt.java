@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -70,11 +70,10 @@ public interface McpPrompt {
     }
 
     /**
-     * The prompt's messages, rendered when a client fetches it.
+     * The prompt's messages, rendered when a client fetches it, from the client's
+     * {@code arguments} (empty when it sent none) and the {@code context} of the request that
+     * fetched the prompt ({@link McpRequestContext#EMPTY} when called directly).
      *
-     * @param arguments the client's arguments; empty when it sent none
-     * @param context the request that fetched the prompt; {@link McpRequestContext#EMPTY} when
-     *     called directly
      * @throws Exception on a failure; a {@link CuracaoMcpException} becomes a
      *     JSON-RPC error with its code
      */

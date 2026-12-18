@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -31,9 +31,9 @@ import com.google.common.collect.ImmutableList;
 import curacao.annotations.Injectable;
 import curacao.components.ComponentTable;
 import curacao.exceptions.CuracaoException;
+import curacao.filters.CuracaoRequestFilter;
 import curacao.mappers.request.RouteSpecificity;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoPathMatcher;
 import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nonnull;
@@ -144,6 +144,7 @@ public final class CuracaoInvokable {
             for (final InjectableComponent<? extends CuracaoRequestFilter> filter : filters) {
                 builder.add(new InvokableClassWithInstance<>(filter.clazz_, filter.constructor_));
             }
+
             filters_ = builder.build();
         } catch (final CuracaoException e) {
             throw e;
@@ -225,6 +226,7 @@ public final class CuracaoInvokable {
                 // components, resolved by the component table (which fails on an ambiguous or missing one).
                 instance = (T) injectable_.newInstance(componentTable_.resolveArguments(injectable_, clazz_));
             }
+
             return instance;
         }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -82,6 +82,7 @@ public final class CuracaoRequestContext implements CuracaoContext {
             @Nonnull final CuracaoCoreObjectMap coreObjectMap,
             @Nonnull final AsyncContext asyncCtx) {
         checkNotNull(coreObjectMap, "Core object map cannot be null.");
+
         // Probably don't need to check for null here again, but just to be safe in case the Servlet container
         // somehow violated contract and returned a null async context.
         asyncCtx_ = checkNotNull(asyncCtx, "Async context cannot be null.");
@@ -166,6 +167,7 @@ public final class CuracaoRequestContext implements CuracaoContext {
         if (queryString != null) {
             requestUrl.append("?").append(queryString);
         }
+
         return "[" + method_ + " " + requestUrl + "]";
     }
 

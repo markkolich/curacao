@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,12 +27,15 @@
 package curacao.embedded;
 
 import curacao.embedded.filters.TimingFilter;
-import curacao.jetty11.CuracaoJettyServer;
+import curacao.jetty12.CuracaoJettyServer;
+import org.eclipse.jetty.compression.gzip.GzipCompression;
+import org.eclipse.jetty.compression.server.CompressionConfig;
+import org.eclipse.jetty.compression.server.CompressionHandler;
+import org.eclipse.jetty.ee11.servlet.ResourceServlet;
+import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.server.handler.gzip.GzipHandler;
-import org.eclipse.jetty.servlet.DefaultServlet;
-import org.eclipse.jetty.servlet.ServletHolder;
 import org.eclipse.jetty.util.resource.Resource;
+import org.eclipse.jetty.util.resource.ResourceFactory;
 
 import java.time.Duration;
 import java.util.EnumSet;
@@ -55,6 +58,7 @@ public final class ServerBootstrap {
     private static final String STATIC_CACHE_CONTROL = "public,max-age=3600";
 
     private static final String STATIC_SERVLET_DIR_ALLOWED = "dirAllowed";
+    private static final String STATIC_SERVLET_PATH_INFO_ONLY = "pathInfoOnly";
     private static final String STATIC_SERVLET_ACCEPT_RANGES = "acceptRanges";
     private static final String STATIC_SERVLET_CACHE_CONTROL = "cacheControl";
 
@@ -77,10 +81,12 @@ public final class ServerBootstrap {
             port = DEFAULT_SERVER_PORT;
         }
 
-        // Static files from the base resource, with directory listings on for this example.
-        final ServletHolder staticFiles = new ServletHolder(DefaultServlet.class);
+        // Static files from the base resource, with directory listings on for this example. Jetty 12's
+        // ResourceServlet defaults pathInfoOnly to true, which drops the /static prefix and 404s every file.
+        final ServletHolder staticFiles = new ServletHolder(ResourceServlet.class);
         staticFiles.setAsyncSupported(true);
         staticFiles.setInitParameter(STATIC_SERVLET_DIR_ALLOWED, Boolean.TRUE.toString());
+        staticFiles.setInitParameter(STATIC_SERVLET_PATH_INFO_ONLY, Boolean.FALSE.toString());
         staticFiles.setInitParameter(STATIC_SERVLET_ACCEPT_RANGES, Boolean.TRUE.toString());
         staticFiles.setInitParameter(STATIC_SERVLET_CACHE_CONTROL, STATIC_CACHE_CONTROL);
 
@@ -91,16 +97,21 @@ public final class ServerBootstrap {
                 .setThreadNameFormat("curacao-embedded-jetty-%d")
                 // Time every request, including forwards.
                 .customizeContext(context -> context.addFilter(TimingFilter.class, "/*", EnumSet.of(FORWARD, REQUEST)))
-                // Gzip JSON and plain text responses.
+                // Gzip JSON and plain text responses. Jetty 12.1's CompressionHandler replaces the GzipHandler it
+                // deprecated for removal.
                 .customizeServer(server -> {
-                    final GzipHandler gzip = new GzipHandler();
-                    gzip.addIncludedMimeTypes("application/json", "text/plain");
-                    gzip.setHandler(server.getHandler());
-                    server.setHandler(gzip);
+                    final CompressionHandler compression = new CompressionHandler(server.getHandler());
+                    compression.putCompression(new GzipCompression());
+                    compression.putConfiguration("/*", CompressionConfig.builder()
+                            .compressIncludeMimeType("application/json")
+                            .compressIncludeMimeType("text/plain")
+                            .build());
+                    server.setHandler(compression);
                 });
 
-        final Resource projectRootWebApp = Resource.newResource(PROJECT_ROOT_WEBAPP_DIRECTORY);
-        if (projectRootWebApp.exists()) {
+        // ResourceFactory.root() keeps its resources for the life of the JVM, as a base resource needs.
+        final Resource projectRootWebApp = ResourceFactory.root().newResource(PROJECT_ROOT_WEBAPP_DIRECTORY);
+        if (projectRootWebApp != null && projectRootWebApp.exists()) {
             builder.setBaseResource(projectRootWebApp);
         }
 

@@ -11,27 +11,23 @@
         <listener-class>curacao.servlet.jakarta.CuracaoJakartaContextListener</listener-class>
     </listener>
 
-	<servlet>
-		<servlet-name>DefaultServlet</servlet-name>
-		<servlet-class>org.eclipse.jetty.servlet.DefaultServlet</servlet-class>
-		<async-supported>true</async-supported>
-		<init-param>
-			<param-name>dirAllowed</param-name>
-			<param-value>false</param-value>
-		</init-param>
-		<init-param>
-			<param-name>acceptRanges</param-name>
-			<param-value>false</param-value>
-		</init-param>
-		<init-param>
-			<param-name>etags</param-name>
-			<param-value>true</param-value>
-		</init-param>
-	</servlet>
-	<servlet-mapping>
-		<servlet-name>DefaultServlet</servlet-name>
-		<url-pattern>/static/*</url-pattern>
-	</servlet-mapping>
+	<!--
+		Static files under /static/* are served by the container's own default servlet, mapped at "/". A
+		web.xml can't name one of Jetty's servlet classes: Jetty 12 hides them from a webapp's class loader.
+		Jetty's default servlet reads its settings from these context parameters.
+	-->
+	<context-param>
+		<param-name>org.eclipse.jetty.servlet.Default.dirAllowed</param-name>
+		<param-value>false</param-value>
+	</context-param>
+	<context-param>
+		<param-name>org.eclipse.jetty.servlet.Default.acceptRanges</param-name>
+		<param-value>false</param-value>
+	</context-param>
+	<context-param>
+		<param-name>org.eclipse.jetty.servlet.Default.etags</param-name>
+		<param-value>true</param-value>
+	</context-param>
 
 	<servlet>
 		<servlet-name>ExampleCustomDispatcherServlet</servlet-name>

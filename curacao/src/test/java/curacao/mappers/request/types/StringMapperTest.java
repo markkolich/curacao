@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,14 +30,13 @@ import curacao.annotations.parameters.Extension;
 import curacao.context.CuracaoContext;
 import curacao.core.servlet.HttpRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 import java.lang.annotation.Annotation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 public final class StringMapperTest {
 
@@ -66,11 +65,11 @@ public final class StringMapperTest {
     private static String extension(
             final String requestUri,
             final String pathWithinApplication) throws Exception {
-        final HttpRequest request = mock(HttpRequest.class);
-        when(request.getRequestURI()).thenReturn(requestUri);
-        final CuracaoContext context = mock(CuracaoContext.class);
-        when(context.getRequest()).thenReturn(request);
-        when(context.getProperty(anyString())).thenReturn(pathWithinApplication);
+        final HttpRequest request = Mockito.mock(HttpRequest.class);
+        Mockito.when(request.getRequestURI()).thenReturn(requestUri);
+        final CuracaoContext context = Mockito.mock(CuracaoContext.class);
+        Mockito.when(context.getRequest()).thenReturn(request);
+        Mockito.when(context.getProperty(ArgumentMatchers.anyString())).thenReturn(pathWithinApplication);
 
         return MAPPER.resolve(extensionAnnotation(), context);
     }
@@ -80,6 +79,7 @@ public final class StringMapperTest {
     }
 
     public static final class Fixture {
+
         public void handle(
                 @Extension final String extension) {
             // Only its annotation is used.

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -45,6 +45,7 @@ public final class ObjectMapper extends AbstractControllerArgumentMapper<Object>
             final RequestAttribute ra = (RequestAttribute) annotation;
             result = ctx.getRequest().getAttribute(ra.value());
         }
+
         return result;
     }
 

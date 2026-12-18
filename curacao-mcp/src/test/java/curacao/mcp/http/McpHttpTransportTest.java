@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -122,39 +122,37 @@ public final class McpHttpTransportTest {
         final McpHttpTransport custom = new McpHttpTransport.Builder(SERVER)
                 .setAllowedOriginHosts(ImmutableSet.of("app.example"))
                 .build();
-        assertEquals(200, custom.post(TestHttpRequest.local().header("Origin", "https://app.example"), PING)
-                .getStatus());
-        assertEquals(403, custom.post(TestHttpRequest.local().header("Origin", "http://localhost"), PING)
-                .getStatus());
+        final TestHttpRequest fromApp = TestHttpRequest.local().header("Origin", "https://app.example");
+        assertEquals(200, custom.post(fromApp, PING).getStatus());
+        final TestHttpRequest fromLocalhost = TestHttpRequest.local().header("Origin", "http://localhost");
+        assertEquals(403, custom.post(fromLocalhost, PING).getStatus());
     }
 
     @Test
     public void checksTheHostTest() {
-        assertEquals(200, post(TestHttpRequest.local().without("Host").header("Host", "127.0.0.1:8080")));
-        assertEquals(200, post(TestHttpRequest.local().without("Host").header("Host", "[::1]:8080")));
-        assertEquals(200, post(TestHttpRequest.local().without("Host").header("Host", "LOCALHOST")));
+        assertEquals(200, post(TestHttpRequest.localWith("Host", "127.0.0.1:8080")));
+        assertEquals(200, post(TestHttpRequest.localWith("Host", "[::1]:8080")));
+        assertEquals(200, post(TestHttpRequest.localWith("Host", "LOCALHOST")));
         assertEquals(200, post(TestHttpRequest.local().without("Host")));
         // DNS rebinding: the browser still names the attacker's host.
-        assertEquals(403, post(TestHttpRequest.local().without("Host").header("Host", "evil.example:8080")));
+        assertEquals(403, post(TestHttpRequest.localWith("Host", "evil.example:8080")));
 
         final McpHttpTransport proxied = new McpHttpTransport.Builder(SERVER)
                 .setAllowedHosts(ImmutableSet.of("mcp.example"))
                 .build();
-        assertEquals(200, proxied.post(TestHttpRequest.local().without("Host").header("Host", "mcp.example"), PING)
-                .getStatus());
+        assertEquals(200, proxied.post(TestHttpRequest.localWith("Host", "mcp.example"), PING).getStatus());
         assertEquals(403, proxied.post(TestHttpRequest.local(), PING).getStatus());
     }
 
     @Test
     public void requiresJsonTest() throws Exception {
-        assertEquals(200, post(TestHttpRequest.local().without("Content-Type")
-                .header("Content-Type", "application/json; charset=utf-8")));
+        assertEquals(200, post(TestHttpRequest.localWith("Content-Type", "application/json; charset=utf-8")));
         assertEquals(415, post(TestHttpRequest.local().without("Content-Type")));
-        assertEquals(415, post(TestHttpRequest.local().without("Content-Type").header("Content-Type", "text/plain")));
-        assertEquals(415, post(TestHttpRequest.local().without("Content-Type").header("Content-Type", "garbage")));
+        assertEquals(415, post(TestHttpRequest.localWith("Content-Type", "text/plain")));
+        assertEquals(415, post(TestHttpRequest.localWith("Content-Type", "garbage")));
 
-        final CuracaoEntity form = TRANSPORT.post(TestHttpRequest.local().without("Content-Type")
-                .header("Content-Type", "application/x-www-form-urlencoded"), PING);
+        final CuracaoEntity form = TRANSPORT.post(
+                TestHttpRequest.localWith("Content-Type", "application/x-www-form-urlencoded"), PING);
         assertEquals(JsonRpcError.INVALID_REQUEST, render(form).at("/error/code").asInt());
     }
 
@@ -163,11 +161,11 @@ public final class McpHttpTransportTest {
         assertEquals(200, post(TestHttpRequest.local().header("MCP-Protocol-Version", "2025-06-18")));
         assertEquals(400, post(TestHttpRequest.local().header("MCP-Protocol-Version", "1999-01-01")));
 
-        // initialize negotiates the version, so it isn't checked there.
+        // An initialize request negotiates the version, so it isn't checked there.
         final String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\","
                 + "\"params\":{\"protocolVersion\":\"1999-01-01\"}}";
-        final CuracaoEntity initialize = TRANSPORT.post(TestHttpRequest.local()
-                .header("MCP-Protocol-Version", "1999-01-01"), body);
+        final TestHttpRequest unsupported = TestHttpRequest.local().header("MCP-Protocol-Version", "1999-01-01");
+        final CuracaoEntity initialize = TRANSPORT.post(unsupported, body);
         assertEquals(200, initialize.getStatus());
         assertEquals("2025-11-25", render(initialize).at("/result/protocolVersion").asText());
     }
@@ -177,9 +175,10 @@ public final class McpHttpTransportTest {
         final McpHttpTransport transport = new McpHttpTransport.Builder(SERVER)
                 .setContextExtractor(request -> ImmutableMap.of("user", "ada"))
                 .build();
-        final CuracaoEntity entity = transport.post(TestHttpRequest.local()
+        final TestHttpRequest fromTests = TestHttpRequest.local()
                 .header("X-Client", "tests")
-                .header("MCP-Protocol-Version", "2025-06-18"),
+                .header("MCP-Protocol-Version", "2025-06-18");
+        final CuracaoEntity entity = transport.post(fromTests,
                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"who_am_i\"}}");
         assertEquals("tests/2025-06-18/ada", render(entity).at("/result/content/0/text").asText());
 

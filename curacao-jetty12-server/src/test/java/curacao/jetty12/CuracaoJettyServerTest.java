@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,19 +27,20 @@
 package curacao.jetty12;
 
 import com.google.common.collect.ImmutableList;
+import curacao.jetty12.fixtures.app.CallerArgumentMapper;
 import curacao.jetty12.fixtures.app.EchoController;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.eclipse.jetty.ee11.servlet.FilterHolder;
+import org.eclipse.jetty.ee11.servlet.ResourceServlet;
+import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.ee11.servlet.ResourceServlet;
-import org.eclipse.jetty.ee11.servlet.FilterHolder;
-import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -276,6 +277,14 @@ public final class CuracaoJettyServerTest {
     }
 
     @Test
+    public void servesARouteInheritedFromAPackagePrivateClassTest() throws Exception {
+        final HttpResponse<String> response = get("/inherited-from-package-private");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("inherited", response.body());
+    }
+
+    @Test
     public void namesThreadsWithTheThreadNameFormatTest() {
         final List<String> names = Thread.getAllStackTraces().keySet().stream()
                 .map(Thread::getName)
@@ -355,6 +364,30 @@ public final class CuracaoJettyServerTest {
     }
 
     @Test
+    public void resolvesAParameterAfterItsNullnessAnnotationTest() throws Exception {
+        // @Nullable @Query("q"): resolved by its @Query, not handed @Nullable and left null.
+        assertEquals("found", get("/nullness/query?q=found").body());
+        assertEquals("null", get("/nullness/query").body());
+        // @Nonnull @ContentType.
+        final HttpResponse<String> response = post("/nullness/content-type", "application/json",
+                HttpRequest.BodyPublishers.ofString("{}"));
+        assertEquals("application/json", response.body());
+    }
+
+    @Test
+    public void resolvesAParameterWithItsAnnotatedMapperTest() throws Exception {
+        assertEquals("alice,x", get("/caller?q=x", CallerArgumentMapper.CALLER_HEADER, "alice").body());
+        assertEquals("null,x", get("/caller?q=x").body());
+    }
+
+    @Test
+    public void anAnnotatedMapperClaimsItsParameterTest() throws Exception {
+        assertEquals("alice", get("/caller/claimed?q=x", CallerArgumentMapper.CALLER_HEADER, "alice").body());
+        // Not resolved by its @Query instead.
+        assertEquals("null", get("/caller/claimed?q=x").body());
+    }
+
+    @Test
     public void rejectsBadSettingsTest() {
         assertThrows(IllegalArgumentException.class, () -> new CuracaoJettyServer.Builder("test"));
         assertThrows(IllegalArgumentException.class, () -> new CuracaoJettyServer.Builder("/").setPort(-1));
@@ -394,6 +427,19 @@ public final class CuracaoJettyServerTest {
     private static HttpResponse<String> get(
             final String path) throws Exception {
         return get((ServerConnector) SERVER.getConnectors()[0], path);
+    }
+
+    private static HttpResponse<String> get(
+            final String path,
+            final String header,
+            final String value) throws Exception {
+        final int port = ((ServerConnector) SERVER.getConnectors()[0]).getLocalPort();
+        final HttpRequest request = HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + CONTEXT_PATH + path))
+                .header(header, value)
+                .build();
+
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> get(

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -91,6 +91,7 @@ public final class McpServerTest {
             } else if (!(text instanceof String)) {
                 throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "text is required.");
             }
+
             return new McpToolResult.Builder()
                     .setText((String) text)
                     .build();
@@ -118,6 +119,7 @@ public final class McpServerTest {
             final McpPromptArgument mood = new McpPromptArgument.Builder()
                     .setName("mood")
                     .build();
+
             return ImmutableList.of(name, mood);
         }
 
@@ -261,7 +263,8 @@ public final class McpServerTest {
         // The same result as text, for clients that don't read structured content.
         assertEquals("{\"sum\":5.0}", result.at("/result/content/0/text").asText());
         assertTrue(call("tools/call", "{\"name\":\"echo_text\",\"arguments\":{\"text\":\"hi\"}}")
-                .at("/result/structuredContent").isMissingNode());
+                .at("/result/structuredContent")
+                .isMissingNode());
     }
 
     @Test
@@ -306,6 +309,7 @@ public final class McpServerTest {
         final JsonNode response = MAPPER.valueToTree(SERVER.handle(request).orElseThrow());
         assertEquals(7, response.path("id").asInt());
         assertEquals(JsonRpcResponse.VERSION, response.path("jsonrpc").asText());
+
         return response;
     }
 

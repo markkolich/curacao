@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -63,12 +63,13 @@ public final class CuracaoConfig {
         try {
             config_ = ConfigFactory.load();
             LOG.debug("Loaded configuration: {}", config_.toString());
-        } catch (final ConfigException ce) {
-            throw new CuracaoException("Failed to find valid configuration.", ce);
+        } catch (final ConfigException e) {
+            throw new CuracaoException("Failed to find valid configuration.", e);
         }
     }
 
     private static final class LazyHolder {
+
         private static final CuracaoConfig INSTANCE = new CuracaoConfig();
     }
 

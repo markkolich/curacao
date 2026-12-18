@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -78,6 +78,7 @@ public final class McpRequestContext {
     public List<String> getHeaders(
             @Nonnull final String name) {
         checkNotNull(name, "Header name cannot be null.");
+
         return headers_.get(name.toLowerCase(Locale.ROOT));
     }
 
@@ -102,22 +103,31 @@ public final class McpRequestContext {
             @Nonnull final Class<T> type) {
         checkNotNull(name, "Attribute name cannot be null.");
         checkNotNull(type, "Attribute type cannot be null.");
+
         final Object value = attributes_.get(name);
+
         return type.isInstance(value) ? type.cast(value) : null;
     }
 
     public static final class Builder {
 
-        private final ImmutableListMultimap.Builder<String, String> headers_ = ImmutableListMultimap.builder();
+        private final ImmutableListMultimap.Builder<String, String> headers_;
         private String protocolVersion_;
-        private final ImmutableMap.Builder<String, Object> attributes_ = ImmutableMap.builder();
+        private final ImmutableMap.Builder<String, Object> attributes_;
+
+        public Builder() {
+            headers_ = ImmutableListMultimap.builder();
+            attributes_ = ImmutableMap.builder();
+        }
 
         public Builder addHeader(
                 @Nonnull final String name,
                 @Nonnull final String value) {
             checkNotNull(name, "Header name cannot be null.");
             checkNotNull(value, "Header value cannot be null.");
+
             headers_.put(name.toLowerCase(Locale.ROOT), value);
+
             return this;
         }
 
@@ -132,14 +142,18 @@ public final class McpRequestContext {
                 @Nonnull final Object value) {
             checkNotNull(name, "Attribute name cannot be null.");
             checkNotNull(value, "Attribute value cannot be null.");
+
             attributes_.put(name, value);
+
             return this;
         }
 
         public Builder putAttributes(
                 @Nonnull final Map<String, ?> attributes) {
             checkNotNull(attributes, "Attributes cannot be null.");
+
             attributes_.putAll(attributes);
+
             return this;
         }
 

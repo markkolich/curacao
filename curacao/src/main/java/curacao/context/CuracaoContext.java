@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -35,7 +35,7 @@ import curacao.core.servlet.HttpResponse;
 import curacao.core.servlet.ServletContext;
 import curacao.mappers.MapperTable;
 import curacao.mappers.request.RouteTable;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoPathMatcher;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -44,7 +44,7 @@ import java.util.Map;
 
 public interface CuracaoContext extends Closeable {
 
-    class Extensions {
+    final class Extensions {
 
         private static final String INVOKABLE_KEY = "curacao.invokable";
         private static final String PATH_WITHIN_APPLICATION_KEY = "curacao.path-within-application";
@@ -53,6 +53,10 @@ public interface CuracaoContext extends Closeable {
         private static final String COMPONENT_TABLE_KEY = "curacao.component-table";
         private static final String ROUTE_TABLE_KEY = "curacao.route-table";
         private static final String MAPPER_TABLE_KEY = "curacao.mapper-table";
+
+        private Extensions() {
+            // Cannot instantiate
+        }
 
         /**
          * Get the {@link CuracaoInvokable} attached to this context.

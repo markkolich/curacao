@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,19 +26,50 @@
 
 package curacao.util.reflection;
 
+import com.google.common.collect.ImmutableSet;
+
 import javax.annotation.Nullable;
 import java.lang.annotation.Annotation;
+import java.util.Set;
 
 public final class CuracaoAnnotationUtils {
+
+    /**
+     * Simple names of annotations that say whether a parameter may be null, not where its value comes from.
+     * Matched by simple name, so every flavor counts (JSR-305, Jakarta, Spring, Checker Framework, Bean
+     * Validation) without depending on any of them.
+     */
+    private static final Set<String> NULLNESS_ANNOTATIONS =
+            ImmutableSet.of("Nullable", "Nonnull", "NonNull", "CheckForNull", "NotNull");
 
     // Cannot instantiate.
     private CuracaoAnnotationUtils() {
     }
 
+    /**
+     * The annotation that tells an argument mapper what to resolve: the first of the given parameter
+     * annotations that isn't a nullness annotation such as {@code @Nullable}, or null if there's none. So
+     * {@code @Nullable @Query("q") String q} is resolved by its {@code @Query}.
+     */
     @Nullable
-    public static Annotation getFirstAnnotation(
+    public static Annotation getMapperAnnotation(
             final Annotation... list) {
-        return getAnnotationSafely(list, 0);
+        for (final Annotation annotation : list) {
+            if (!isNullnessAnnotation(annotation)) {
+                return annotation;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the annotation only says whether its target may be null, like {@code @Nullable} or
+     * {@code @Nonnull}.
+     */
+    public static boolean isNullnessAnnotation(
+            final Annotation annotation) {
+        return NULLNESS_ANNOTATIONS.contains(annotation.annotationType().getSimpleName());
     }
 
     @Nullable
@@ -55,6 +86,7 @@ public final class CuracaoAnnotationUtils {
         if (list == null || list.length <= 0) {
             return false;
         }
+
         boolean hasAnnotation = false;
         // Walk each annotation in the list and see if it "compares"; or rather, "is assignable from".
         for (final Annotation annotation : list) {
@@ -63,6 +95,7 @@ public final class CuracaoAnnotationUtils {
                 break;
             }
         }
+
         return hasAnnotation;
     }
 

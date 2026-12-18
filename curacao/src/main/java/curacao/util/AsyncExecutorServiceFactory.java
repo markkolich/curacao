@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -56,7 +56,9 @@ public final class AsyncExecutorServiceFactory {
             final int priority) {
         checkArgument(priority >= MIN_PRIORITY, "Thread priority (%s) must be >= %s", priority, MIN_PRIORITY);
         checkArgument(priority <= MAX_PRIORITY, "Thread priority (%s) must be <= %s", priority, MAX_PRIORITY);
+
         priority_ = priority;
+
         return this;
     }
 
@@ -71,9 +73,11 @@ public final class AsyncExecutorServiceFactory {
         if (threadNameFormat_ != null) {
             builder.setNameFormat(threadNameFormat_);
         }
+
         if (priority_ != null) {
             builder.setPriority(priority_);
         }
+
         if (useDaemon_ != null) {
             builder.setDaemon(useDaemon_);
         }

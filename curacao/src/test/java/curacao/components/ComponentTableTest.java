@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -32,12 +32,11 @@ import com.google.common.collect.Lists;
 import curacao.annotations.Component;
 import curacao.annotations.Injectable;
 import curacao.core.servlet.ServletContext;
-import curacao.exceptions.CuracaoException;
 import curacao.exceptions.reflection.AbstractConfigurationException;
 import curacao.exceptions.reflection.ArgumentRequiredException;
 import curacao.exceptions.reflection.ComponentConfigurationException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.List;
 import java.util.Set;
@@ -48,17 +47,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 public final class ComponentTableTest {
 
     private static final List<String> EVENTS = Lists.newCopyOnWriteArrayList();
 
-    private final ServletContext context_ = mock(ServletContext.class);
+    private final ServletContext context_;
 
-    @BeforeEach
-    public void clearEvents() {
-        EVENTS.clear();
+    public ComponentTableTest() {
+        context_ = Mockito.mock(ServletContext.class);
     }
 
     @Test
@@ -104,52 +101,6 @@ public final class ComponentTableTest {
     }
 
     @Test
-    public void replacedComponentsAreNeverCreatedTest() {
-        final ComponentTable table = table(Exploding.class, ReplacesExploding.class, ShapeConsumer.class);
-
-        assertInstanceOf(ReplacesExploding.class, ((ShapeConsumer) table.getComponentForType(ShapeConsumer.class))
-                .shape_);
-        assertNull(table.getComponentForType(Exploding.class));
-    }
-
-    @Test
-    public void askingForAReplacedComponentFailsTest() {
-        final ArgumentRequiredException e = assertThrows(ArgumentRequiredException.class,
-                () -> table(Exploding.class, ReplacesExploding.class, ExplodingConsumer.class));
-
-        assertTrue(e.getMessage().contains("replaced by " + ReplacesExploding.class.getName()), e.getMessage());
-    }
-
-    @Test
-    public void invalidReplacementsFailTest() {
-        assertThrows(ComponentConfigurationException.class, () -> table(ReplacesItself.class));
-        // Square isn't in the boot package here.
-        assertThrows(ComponentConfigurationException.class, () -> table(ReplacesSquare.class));
-
-        final ComponentConfigurationException cycle = assertThrows(ComponentConfigurationException.class,
-                () -> table(CycleA.class, CycleB.class));
-        assertTrue(cycle.getMessage().contains("cycle"), cycle.getMessage());
-    }
-
-    @Test
-    public void replacementsChainTest() {
-        // Newer replaces Older, which replaces Exploding: only Newer is left.
-        final ComponentTable table = table(Exploding.class, Older.class, Newer.class, ShapeConsumer.class);
-
-        assertInstanceOf(Newer.class, ((ShapeConsumer) table.getComponentForType(ShapeConsumer.class)).shape_);
-    }
-
-    @Test
-    public void suppressesByPatternTest() {
-        final ComponentTable table = table(Exploding.class, SuppressesByPattern.class, ShapeConsumer.class);
-
-        assertInstanceOf(SuppressesByPattern.class, ((ShapeConsumer) table.getComponentForType(
-                ShapeConsumer.class)).shape_);
-        // A pattern that matches nothing only warns.
-        table(SuppressesNothing.class);
-    }
-
-    @Test
     public void injectsListsOfEveryImplementationTest() {
         final ComponentTable table = table(Square.class, Circle.class, ShapeList.class, WildcardShapeList.class,
                 EmptyList.class);
@@ -190,14 +141,15 @@ public final class ComponentTableTest {
 
     @Test
     public void exactClassAndSuperclassesTest() {
-        final ComponentTable table = table(Base.class, Derived.class, BaseConsumer.class, AbstractConsumer.class,
-                AbstractImpl.class);
+        final ComponentTable table = table(Base.class, Derived.class, BaseConsumer.class,
+                AbstractConsumer.class, Pentagon.class);
 
         // Asking for a component class by its own type gets that component, even with a subclass around.
-        assertInstanceOf(Base.class, ((BaseConsumer) table.getComponentForType(BaseConsumer.class)).base_);
-        assertEquals(Base.class, ((BaseConsumer) table.getComponentForType(BaseConsumer.class)).base_.getClass());
+        final BaseConsumer baseConsumer = (BaseConsumer) table.getComponentForType(BaseConsumer.class);
+        assertInstanceOf(Base.class, baseConsumer.base_);
+        assertEquals(Base.class, baseConsumer.base_.getClass());
         // An abstract superclass is an injection type too.
-        assertInstanceOf(AbstractImpl.class, ((AbstractConsumer) table.getComponentForType(AbstractConsumer.class))
+        assertInstanceOf(Pentagon.class, ((AbstractConsumer) table.getComponentForType(AbstractConsumer.class))
                 .abstractShape_);
     }
 
@@ -207,48 +159,6 @@ public final class ComponentTableTest {
                 () -> table(NeedsChicken.class, NeedsEgg.class));
 
         assertTrue(e.getMessage().contains("Circular dependency"), e.getMessage());
-    }
-
-    @Test
-    public void initializesAndDestroysEachComponentOnceInDependencyOrderTest() {
-        final ComponentTable table = table(Car.class, Engine.class);
-
-        table.initializeAll();
-        table.initializeAll();
-        table.destroyAll();
-        table.destroyAll();
-
-        // Engine is a dependency of Car: initialized first, destroyed last, and each exactly once, even though
-        // Engine is also reachable through its Part interface.
-        assertEquals(ImmutableList.of("init Engine", "init Car", "destroy Car", "destroy Engine"), EVENTS);
-    }
-
-    @Test
-    public void failedInitializeDestroysTheComponentsAlreadyInitializedTest() {
-        final ComponentTable table = table(Engine.class, FailsToInitialize.class);
-        EVENTS.clear();
-
-        final CuracaoException e = assertThrows(CuracaoException.class, table::initializeAll);
-        assertTrue(e.getMessage().contains(FailsToInitialize.class.getCanonicalName()), e.getMessage());
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-
-        // Engine was initialized, so it's destroyed; the component that failed never finished initializing, so
-        // it isn't. A destroyAll() after the failure has nothing left to do.
-        table.destroyAll();
-        assertEquals(ImmutableList.of("init Engine", "destroy Engine"), EVENTS);
-    }
-
-    @Test
-    public void destroyAllCarriesOnPastAFailureTest() {
-        final ComponentTable table = table(Engine.class, FailsToDestroy.class).initializeAll();
-        EVENTS.clear();
-
-        final CuracaoException e = assertThrows(CuracaoException.class, table::destroyAll);
-        assertTrue(e.getMessage().contains(FailsToDestroy.class.getCanonicalName()), e.getMessage());
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-
-        // FailsToDestroy depends on Engine, so it's destroyed first; its failure doesn't stop Engine's destroy.
-        assertEquals(ImmutableList.of("destroy Engine"), EVENTS);
     }
 
     @Test
@@ -297,9 +207,6 @@ public final class ComponentTableTest {
     public interface Color {
     }
 
-    public interface Part {
-    }
-
     @Component
     public static final class Circle implements Shape {
     }
@@ -317,50 +224,8 @@ public final class ComponentTableTest {
     }
 
     @Component
-    public static final class Exploding implements Shape {
-        public Exploding() {
-            throw new IllegalStateException("A replaced component must never be created.");
-        }
-    }
-
-    @Component(replaces = Exploding.class)
-    public static final class ReplacesExploding implements Shape {
-    }
-
-    @Component(replaces = Exploding.class)
-    public static final class Older implements Shape {
-    }
-
-    @Component(replaces = Older.class)
-    public static final class Newer implements Shape {
-    }
-
-    @Component(suppress = "curacao.components.ComponentTableTest.Explod*")
-    public static final class SuppressesByPattern implements Shape {
-    }
-
-    @Component(suppress = "com.example.missing.*")
-    public static final class SuppressesNothing {
-    }
-
-    @Component(replaces = ReplacesItself.class)
-    public static final class ReplacesItself {
-    }
-
-    @Component(replaces = Square.class)
-    public static final class ReplacesSquare {
-    }
-
-    @Component(replaces = CycleB.class)
-    public static final class CycleA {
-    }
-
-    @Component(replaces = CycleA.class)
-    public static final class CycleB {
-    }
-
-    @Component
     public static final class ShapeConsumer {
+
         private final Shape shape_;
 
         @Injectable
@@ -371,16 +236,8 @@ public final class ComponentTableTest {
     }
 
     @Component
-    public static final class ExplodingConsumer {
-        @Injectable
-        public ExplodingConsumer(
-                final Exploding exploding) {
-            EVENTS.add("created with " + exploding);
-        }
-    }
-
-    @Component
     public static final class ShapeList {
+
         private final List<Shape> shapes_;
 
         @Injectable
@@ -392,6 +249,7 @@ public final class ComponentTableTest {
 
     @Component
     public static final class WildcardShapeList {
+
         private final List<? extends Shape> shapes_;
 
         @Injectable
@@ -403,6 +261,7 @@ public final class ComponentTableTest {
 
     @Component
     public static final class EmptyList {
+
         private final List<Color> colors_;
 
         @Injectable
@@ -415,6 +274,7 @@ public final class ComponentTableTest {
     @Component
     @SuppressWarnings("rawtypes")
     public static final class RawList {
+
         @Injectable
         public RawList(
                 final List shapes) {
@@ -427,6 +287,7 @@ public final class ComponentTableTest {
      */
     @Component
     /* package */ static class Base {
+
         public Base() {
         }
     }
@@ -437,6 +298,7 @@ public final class ComponentTableTest {
 
     @Component
     public static final class BaseConsumer {
+
         private final Base base_;
 
         @Injectable
@@ -450,11 +312,12 @@ public final class ComponentTableTest {
     }
 
     @Component
-    public static final class AbstractImpl extends AbstractShape {
+    public static final class Pentagon extends AbstractShape {
     }
 
     @Component
     public static final class AbstractConsumer {
+
         private final AbstractShape abstractShape_;
 
         @Injectable
@@ -466,6 +329,7 @@ public final class ComponentTableTest {
 
     @Component
     public static final class NeedsChicken {
+
         @Injectable
         public NeedsChicken(
                 final NeedsEgg egg) {
@@ -475,6 +339,7 @@ public final class ComponentTableTest {
 
     @Component
     public static final class NeedsEgg {
+
         @Injectable
         public NeedsEgg(
                 final NeedsChicken chicken) {
@@ -483,78 +348,8 @@ public final class ComponentTableTest {
     }
 
     @Component
-    public static final class Engine implements Part, CuracaoComponent {
-        @Override
-        public void initialize() {
-            EVENTS.add("init Engine");
-        }
-
-        @Override
-        public void destroy() {
-            EVENTS.add("destroy Engine");
-        }
-    }
-
-    @Component
-    public static final class Car implements CuracaoComponent {
-        @Injectable
-        public Car(
-                final Part engine) {
-            EVENTS.add("created with " + engine.getClass().getSimpleName());
-            EVENTS.clear();
-        }
-
-        @Override
-        public void initialize() {
-            EVENTS.add("init Car");
-        }
-
-        @Override
-        public void destroy() {
-            EVENTS.add("destroy Car");
-        }
-    }
-
-    @Component
-    public static final class FailsToInitialize implements CuracaoComponent {
-        @Injectable
-        public FailsToInitialize(
-                final Part engine) {
-            EVENTS.add("created with " + engine.getClass().getSimpleName());
-        }
-
-        @Override
-        public void initialize() {
-            throw new IllegalStateException("Can't start.");
-        }
-
-        @Override
-        public void destroy() {
-            EVENTS.add("destroy FailsToInitialize");
-        }
-    }
-
-    @Component
-    public static final class FailsToDestroy implements CuracaoComponent {
-        @Injectable
-        public FailsToDestroy(
-                final Part engine) {
-            EVENTS.add("created with " + engine.getClass().getSimpleName());
-        }
-
-        @Override
-        public void initialize() {
-            EVENTS.add("init FailsToDestroy");
-        }
-
-        @Override
-        public void destroy() {
-            throw new IllegalStateException("Can't stop.");
-        }
-    }
-
-    @Component
     public static final class NotInjectable {
+
         public NotInjectable(
                 final Shape shape) {
             EVENTS.add("created with " + shape);
@@ -562,6 +357,7 @@ public final class ComponentTableTest {
     }
 
     public static final class ShapeController {
+
         @Injectable
         public ShapeController(
                 final List<Shape> shapes,

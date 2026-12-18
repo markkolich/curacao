@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -53,12 +53,14 @@ public final class CharacterArgumentMapper extends AbstractControllerArgumentMap
                 throw new MissingRequiredParameterException("Request missing required query parameter: "
                         + query.value());
             }
+
             result = getCharacterFromString(character);
         } else if (annotation instanceof Path) {
             final String character =
                     CuracaoContext.Extensions.getPathVariables(ctx).get(((Path) annotation).value());
             result = getCharacterFromString(character);
         }
+
         return result;
     }
 
@@ -78,6 +80,7 @@ public final class CharacterArgumentMapper extends AbstractControllerArgumentMap
         } else {
             result = character.charAt(0);
         }
+
         return result;
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -82,14 +82,13 @@ public abstract class AbstractFreeMarkerContentRenderer {
         } catch (final Exception e) {
             throw new CuracaoFreeMarkerException("Failed to process free marker template into string.", e);
         }
+
         return w;
     }
 
     /**
-     * The data every template gets, under the content's own data and the template's attributes.
-     * Empty by default; applications override this to add their own shared values.
-     *
-     * @return the global template data
+     * Returns the data every template gets, under the content's own data and the template's
+     * attributes. Empty by default; applications override this to add their own shared values.
      */
     @Nonnull
     public Map<String, Object> getGlobalDataMap() {
@@ -111,6 +110,7 @@ public abstract class AbstractFreeMarkerContentRenderer {
         for (final String attrName : tp.getCustomAttributeNames()) {
             map.put(attrName, tp.getCustomAttribute(attrName));
         }
+
         return ImmutableMap.copyOf(map);
     }
 

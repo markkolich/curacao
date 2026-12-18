@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,14 +26,14 @@
 
 package curacao.mappers.request;
 
-import curacao.mappers.request.matchers.CuracaoAntPathMatcher;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
-import curacao.mappers.request.matchers.CuracaoRegexPathMatcher;
+import curacao.matchers.CuracaoAntPathMatcher;
+import curacao.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoRegexPathMatcher;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 public final class RouteSpecificityTest {
 
@@ -80,7 +80,8 @@ public final class RouteSpecificityTest {
 
     @Test
     public void unknownMatchersRankLastTest() {
-        final RouteSpecificity custom = RouteSpecificity.of("anything", mock(CuracaoPathMatcher.class).getClass());
+        final CuracaoPathMatcher matcher = Mockito.mock(CuracaoPathMatcher.class);
+        final RouteSpecificity custom = RouteSpecificity.of("anything", matcher.getClass());
         assertMoreSpecific(regex("^/(?<a>.*)/(?<b>.*)/(?<c>.*)$"), custom);
     }
 

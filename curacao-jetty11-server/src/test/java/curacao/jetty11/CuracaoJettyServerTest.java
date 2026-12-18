@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,7 +27,6 @@
 package curacao.jetty11;
 
 import com.google.common.collect.ImmutableList;
-import curacao.jetty11.fixtures.app.EchoController;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServlet;
@@ -46,7 +45,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -67,6 +65,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Boots the application in {@code curacao.jetty11.fixtures.app} on an ephemeral port.
+ *
+ * <p>A smoke test of this module's {@link CuracaoJettyServer.Builder} on Jetty 11: that it boots an application
+ * and serves its routes, and that its options (added servlets, error page, base resource, server headers,
+ * thread names, connector and context customization) take effect. Curacao's own behavior (routing, argument
+ * and return type mappers, request bodies, startup failures) is tested end to end in curacao-jetty12-server.
  */
 public final class CuracaoJettyServerTest {
 
@@ -145,60 +148,6 @@ public final class CuracaoJettyServerTest {
         assertEquals(200, response.statusCode());
         assertEquals("Hello, static", response.body());
         assertEquals(CACHE_CONTROL, response.headers().firstValue("Cache-Control").orElse(null));
-    }
-
-    @Test
-    public void readsARequestBodyWithinTheLimitTest() throws Exception {
-        // A chunked body: no Content-Length.
-        final HttpResponse<String> response = post("/echo", chunked("fits"));
-
-        assertEquals(200, response.statusCode());
-        assertEquals("fits", response.body());
-    }
-
-    @Test
-    public void rejectsAChunkedBodyOverTheLimitTest() throws Exception {
-        final String body = "x".repeat((int) EchoController.MAX_BODY_SIZE + 1);
-        final HttpResponse<String> response = post("/echo", chunked(body));
-
-        // Refused, rather than cut short to the limit and handed to the controller.
-        assertEquals(413, response.statusCode());
-    }
-
-    @Test
-    public void rejectsABodyOverTheLimitByItsContentLengthTest() throws Exception {
-        final String body = "x".repeat((int) EchoController.MAX_BODY_SIZE + 1);
-        final HttpResponse<String> response = post("/echo", HttpRequest.BodyPublishers.ofString(body));
-
-        assertEquals(413, response.statusCode());
-    }
-
-    @Test
-    public void rejectsAnUnsupportedCharsetTest() throws Exception {
-        // A charset no JVM knows, and a malformed charset name: the client's mistake, so a 415 rather than a 500.
-        for (final String charset : new String[]{"not-a-charset", "@@@"}) {
-            final HttpResponse<String> response = post("/echo", "text/plain; charset=" + charset,
-                    HttpRequest.BodyPublishers.ofString("hello"));
-
-            assertEquals(415, response.statusCode(), charset);
-        }
-    }
-
-    @Test
-    public void theMostSpecificMatchingRouteWinsTest() throws Exception {
-        // Both FilesController's catch-all and FilesExportController's literal route match; the literal wins.
-        assertEquals("export", get("/files/export").body());
-        // Only the catch-all matches.
-        assertEquals("file:report", get("/files/report").body());
-    }
-
-    @Test
-    public void equallySpecificMatchingRoutesFailTest() throws Exception {
-        // Each route alone.
-        assertEquals("a", get("/ambiguous/q/x").body());
-        assertEquals("b", get("/ambiguous/y/z").body());
-        // Both match, and neither is more specific: an error, not whichever was found first.
-        assertEquals(500, get("/ambiguous/y/x").statusCode());
     }
 
     @Test
@@ -347,36 +296,6 @@ public final class CuracaoJettyServerTest {
         assertThrows(IllegalArgumentException.class, () -> new CuracaoJettyServer.Builder("test"));
         assertThrows(IllegalArgumentException.class, () -> new CuracaoJettyServer.Builder("/").setPort(-1));
         assertThrows(IllegalArgumentException.class, () -> new CuracaoJettyServer.Builder("/").setPort(65536));
-    }
-
-    private static HttpResponse<String> post(
-            final String path,
-            final HttpRequest.BodyPublisher body) throws Exception {
-        return post(path, "text/plain; charset=utf-8", body);
-    }
-
-    private static HttpResponse<String> post(
-            final String path,
-            final String contentType,
-            final HttpRequest.BodyPublisher body) throws Exception {
-        final int port = ((ServerConnector) SERVER.getConnectors()[0]).getLocalPort();
-        final HttpRequest request = HttpRequest.newBuilder(
-                URI.create("http://127.0.0.1:" + port + CONTEXT_PATH + path))
-                .version(HttpClient.Version.HTTP_1_1)
-                .header("Content-Type", contentType)
-                .POST(body)
-                .build();
-
-        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    /**
-     * A body of unknown length, which the client sends chunked, without a Content-Length.
-     */
-    private static HttpRequest.BodyPublisher chunked(
-            final String body) {
-        return HttpRequest.BodyPublishers.ofInputStream(
-                () -> new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static HttpResponse<String> get(

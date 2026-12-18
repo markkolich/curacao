@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -36,13 +36,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public final class ContentDispositionTest {
 
     @Test
-    public void typeAlone() {
+    public void typeAloneTest() {
         assertEquals("inline", new Builder().setType(DispositionType.INLINE).build().getHeader());
         assertEquals("attachment", new Builder().setType(DispositionType.ATTACHMENT).build().toString());
     }
 
     @Test
-    public void fileNameWithExtension() {
+    public void fileNameWithExtensionTest() {
         assertEquals("attachment; filename=\"foobar.csv\"; filename*=UTF-8''foobar.csv",
                 Builder.csv().setFileName("foobar").build().getHeader());
         assertEquals("inline; filename=\"foobar.pdf\"; filename*=UTF-8''foobar.pdf",
@@ -57,7 +57,7 @@ public final class ContentDispositionTest {
     }
 
     @Test
-    public void plainFileNameIsSanitizedAndTheExactOneEncoded() {
+    public void plainFileNameIsSanitizedAndTheExactOneEncodedTest() {
         assertEquals("attachment; filename=\"Q3_report_v2.xlsx\"; filename*=UTF-8''Q3%20report.v2.xlsx",
                 Builder.xlsx().setFileName("Q3 report.v2").build().getHeader());
         assertEquals("attachment; filename=\"foo_example_com.zip\"; filename*=UTF-8''foo%40example.com.zip",
@@ -68,7 +68,7 @@ public final class ContentDispositionTest {
     }
 
     @Test
-    public void quotedValuesCannotBreakOut() {
+    public void quotedValuesCannotBreakOutTest() {
         assertEquals("form-data; name=\"a\\\"b\\\\c\"",
                 new Builder().setType(DispositionType.FORM_DATA).setName("a\"b\\c").build().getHeader());
         assertEquals("form-data; name=\"foobar\"",
@@ -79,13 +79,13 @@ public final class ContentDispositionTest {
     }
 
     @Test
-    public void formDataWithNameAndFile() {
+    public void formDataWithNameAndFileTest() {
         assertEquals("form-data; name=\"upload\"; filename=\"foobar.csv\"; filename*=UTF-8''foobar.csv",
                 Builder.csv(DispositionType.FORM_DATA).setName("upload").setFileName("foobar").build().getHeader());
     }
 
     @Test
-    public void blankValuesAreLeftOut() {
+    public void blankValuesAreLeftOutTest() {
         assertEquals("attachment",
                 new Builder().setType(DispositionType.ATTACHMENT).setName(" ").setFileName("").build().getHeader());
         assertEquals("attachment",
@@ -93,16 +93,18 @@ public final class ContentDispositionTest {
     }
 
     @Test
-    public void suppliersAreAskedWhenTheHeaderIsBuilt() {
+    public void suppliersAreAskedWhenTheHeaderIsBuiltTest() {
         final String[] name = {"before"};
-        final ContentDisposition disposition = new Builder().setType(DispositionType.ATTACHMENT)
-                .setFileNameSupplier(() -> name[0]).build();
+        final ContentDisposition disposition = new Builder()
+                .setType(DispositionType.ATTACHMENT)
+                .setFileNameSupplier(() -> name[0])
+                .build();
         name[0] = "after";
         assertEquals("attachment; filename=\"after\"; filename*=UTF-8''after", disposition.getHeader());
     }
 
     @Test
-    public void typeIsRequired() {
+    public void typeIsRequiredTest() {
         assertThrows(NullPointerException.class, () -> new Builder().build());
         assertThrows(NullPointerException.class, () -> Builder.pdf(null));
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -91,9 +91,8 @@ public class CuracaoJakartaDispatcherServlet extends GenericServlet {
      * Override if needed.
      * <p>
      * This method is invoked immediately before the servlet container will start sending
-     * traffic to this servlet, and after all Curacao specific initialization has finished.
-     *
-     * @param context the servlet context of this web-application
+     * traffic to this servlet, and after all Curacao specific initialization has finished,
+     * with the servlet {@code context} of this web-application.
      */
     public void start(
             final curacao.core.servlet.ServletContext context) throws ServletException {
@@ -103,9 +102,8 @@ public class CuracaoJakartaDispatcherServlet extends GenericServlet {
     /**
      * Override if needed.
      * <p>
-     * This method is invoked that the servlet is being taken out of service.
-     *
-     * @param context the servlet context of this web-application
+     * This method is invoked when the servlet is being taken out of service, with the servlet
+     * {@code context} of this web-application.
      */
     public void stop(
             final curacao.core.servlet.ServletContext context) {
@@ -122,9 +120,9 @@ public class CuracaoJakartaDispatcherServlet extends GenericServlet {
      * <p>
      * Note that this method is invoked in the context of a servlet container thread, not a thread
      * owned/managed by Curacao.
-     *
-     * @param ctx the {@link CuracaoContext} tied to the request
-     * @return a non-null {@link Callable}
+     * <p>
+     * It's given the {@link CuracaoContext} tied to the request, and must return a non-null
+     * {@link Callable}.
      */
     @Nonnull
     public Callable<Object> getRequestCallableForContext(
@@ -140,9 +138,9 @@ public class CuracaoJakartaDispatcherServlet extends GenericServlet {
      * <p>
      * Note that this method is invoked in the context of a servlet container thread, not a thread
      * owned/managed by Curacao.
-     *
-     * @param ctx the {@link CuracaoContext} tied to the request
-     * @return a non-null {@link FutureCallback}
+     * <p>
+     * It's given the {@link CuracaoContext} tied to the request, and must return a non-null
+     * {@link FutureCallback}.
      */
     @Nonnull
     public FutureCallback<Object> getResponseCallbackForContext(

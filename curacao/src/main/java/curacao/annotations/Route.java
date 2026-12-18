@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,9 +27,9 @@
 package curacao.annotations;
 
 import com.google.common.collect.ImmutableMap;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
-import curacao.mappers.request.matchers.CuracaoRegexPathMatcher;
+import curacao.filters.CuracaoRequestFilter;
+import curacao.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoRegexPathMatcher;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.lang.annotation.ElementType;
@@ -83,6 +83,13 @@ public @interface Route {
     Class<? extends CuracaoPathMatcher> matcher()
             default CuracaoRegexPathMatcher.class;
 
+    /**
+     * Request filters for this route, which run after those of its controller ({@link Controller#filters()}).
+     *
+     * <p>A method that overrides a {@code @Route} method, with a {@code @Route} of its own mapping the same HTTP
+     * method, matcher and pattern, replaces the overridden route, filters included: that route runs the
+     * overriding method's filters, not the overridden one's. Its controller's filters always apply.
+     */
     Class<? extends CuracaoRequestFilter>[] filters() default {};
 
 }

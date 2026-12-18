@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -44,8 +44,8 @@ import curacao.servlet.jakarta.JakartaHttpCookie;
 import javax.annotation.Nonnull;
 
 import static com.google.common.base.Preconditions.checkNotNull;
-import static curacao.examples.components.SessionCacheImpl.SESSION_COOKIE_NAME;
-import static curacao.examples.components.SessionCacheImpl.getRandomSessionId;
+import static curacao.examples.components.GuavaSessionCache.SESSION_COOKIE_NAME;
+import static curacao.examples.components.GuavaSessionCache.getRandomSessionId;
 
 @Controller
 public final class LoginController {
@@ -79,8 +79,10 @@ public final class LoginController {
         if (authenticator_.isValidLogin(username, password)) {
             final String sessionId = getRandomSessionId();
             cache_.setSession(sessionId, new SessionObject(username));
+
             final HttpCookie sessionCookie = new JakartaHttpCookie(SESSION_COOKIE_NAME, sessionId);
             sessionCookie.setHttpOnly(true);
+
             response.addCookie(sessionCookie);
             response.sendRedirect("home");
             context.complete();

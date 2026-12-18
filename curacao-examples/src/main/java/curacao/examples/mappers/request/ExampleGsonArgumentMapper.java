@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,14 +30,14 @@ import com.google.gson.Gson;
 import curacao.annotations.Injectable;
 import curacao.annotations.Mapper;
 import curacao.examples.components.GsonComponent;
-import curacao.examples.entities.ExampleGsonEntity;
+import curacao.examples.entities.ExampleGsonRequestEntity;
 import curacao.mappers.request.types.body.AbstractInputStreamReaderRequestBodyMapper;
 
 import java.io.InputStreamReader;
 
 @Mapper
 public final class ExampleGsonArgumentMapper
-        extends AbstractInputStreamReaderRequestBodyMapper<ExampleGsonEntity> {
+        extends AbstractInputStreamReaderRequestBodyMapper<ExampleGsonRequestEntity> {
 
     private final Gson gson_;
 
@@ -48,9 +48,9 @@ public final class ExampleGsonArgumentMapper
     }
 
     @Override
-    public ExampleGsonEntity resolveWithReader(
+    public ExampleGsonRequestEntity resolveWithReader(
             final InputStreamReader reader) throws Exception {
-        return gson_.fromJson(reader, ExampleGsonEntity.class);
+        return gson_.fromJson(reader, ExampleGsonRequestEntity.class);
     }
 
 }

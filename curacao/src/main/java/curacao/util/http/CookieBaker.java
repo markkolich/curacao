@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -102,12 +102,15 @@ public final class CookieBaker {
         if (domain_ != null) {
             cookie.setDomain(domain_);
         }
+
         if (contextPath_ != null) {
             cookie.setPath(contextPath_);
         }
+
         if (isSecure_ != null) {
             cookie.setSecure(isSecure_);
         }
+
         if (isHttpOnly_ != null) {
             cookie.setHttpOnly(isHttpOnly_);
         }
@@ -210,6 +213,7 @@ public final class CookieBaker {
                 }
             }
         }
+
         return result.build();
     }
 

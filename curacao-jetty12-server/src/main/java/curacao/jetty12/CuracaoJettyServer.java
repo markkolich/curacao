@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -180,6 +180,7 @@ public final class CuracaoJettyServer {
                 @Nonnull final String contextPath) {
             checkNotNull(contextPath, "Context path cannot be null.");
             checkArgument(contextPath.startsWith("/"), "Context path must start with a '/': %s", contextPath);
+
             contextPath_ = contextPath;
         }
 
@@ -208,7 +209,9 @@ public final class CuracaoJettyServer {
         public Builder setPort(
                 final int port) {
             checkArgument(port >= 0 && port <= 65535, "Port must be between 0 and 65535: %s", port);
+
             port_ = port;
+
             return this;
         }
 
@@ -219,7 +222,9 @@ public final class CuracaoJettyServer {
                 @Nonnull final Duration idleTimeout) {
             checkNotNull(idleTimeout, "Idle timeout cannot be null.");
             checkArgument(!idleTimeout.isNegative(), "Idle timeout cannot be negative: %s", idleTimeout);
+
             idleTimeout_ = idleTimeout;
+
             return this;
         }
 
@@ -267,7 +272,9 @@ public final class CuracaoJettyServer {
                 @Nonnull final Object value) {
             checkNotNull(name, "Attribute name cannot be null.");
             checkNotNull(value, "Attribute value cannot be null.");
+
             contextAttributes_.put(name, value);
+
             return this;
         }
 
@@ -300,7 +307,9 @@ public final class CuracaoJettyServer {
                 @Nonnull final String pathSpec) {
             checkNotNull(servlet, "Servlet cannot be null.");
             checkNotNull(pathSpec, "Path spec cannot be null.");
+
             servlets_.add(Maps.immutableEntry(servlet, pathSpec));
+
             return this;
         }
 

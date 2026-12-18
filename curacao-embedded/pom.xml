@@ -9,7 +9,7 @@
     <parent>
         <groupId>curacao</groupId>
         <artifactId>curacao-parent</artifactId>
-        <version>8.1.0-SNAPSHOT</version>
+        <version>9.0.0-SNAPSHOT</version>
     </parent>
 
     <properties>
@@ -33,7 +33,7 @@
         </dependency>
         <dependency>
             <groupId>curacao</groupId>
-            <artifactId>curacao-jetty11-server</artifactId>
+            <artifactId>curacao-jetty12-server</artifactId>
         </dependency>
 
         <dependency>
@@ -44,6 +44,27 @@
         <!-- ###################### -->
         <!-- 3rd party dependencies -->
         <!-- ###################### -->
+        <!--
+            The servlet API in the fat JAR. curacao-parent manages it as provided, for the library
+            modules, and that scope reaches the copy Jetty 12's ee11 modules depend on too (Jetty 11
+            brought its own jetty-jakarta-servlet-api), so a runnable JAR has to ask for it.
+        -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>compile</scope>
+        </dependency>
+        <!-- Response compression: Jetty 12.1's CompressionHandler, with gzip. -->
+        <dependency>
+            <groupId>org.eclipse.jetty.compression</groupId>
+            <artifactId>jetty-compression-server</artifactId>
+            <version>${jetty-12.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.jetty.compression</groupId>
+            <artifactId>jetty-compression-gzip</artifactId>
+            <version>${jetty-12.version}</version>
+        </dependency>
 
 
         <dependency>
@@ -81,6 +102,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>${maven-compiler-plugin.version}</version>
+                <configuration>
+                    <!-- Jetty 12 needs Java 17, as curacao-jetty12-server explains. -->
+                    <release>17</release>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

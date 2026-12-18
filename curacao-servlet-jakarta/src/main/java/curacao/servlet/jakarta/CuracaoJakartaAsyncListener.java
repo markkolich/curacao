@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -63,6 +63,7 @@ public final class CuracaoJakartaAsyncListener implements AsyncListener {
             cause = new AsyncException.WithTimeout("Async context not completed "
                     + "within timeout: " + ctx_, ctx_);
         }
+
         callback_.onFailure(cause);
     }
 
@@ -74,6 +75,7 @@ public final class CuracaoJakartaAsyncListener implements AsyncListener {
             cause = new AsyncException.WithError("Async context error: "
                     + ctx_, ctx_);
         }
+
         callback_.onFailure(cause);
     }
 

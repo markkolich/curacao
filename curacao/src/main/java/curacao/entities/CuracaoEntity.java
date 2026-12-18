@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,21 +26,58 @@
 
 package curacao.entities;
 
+import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.Multimap;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.io.OutputStream;
+import java.util.Map;
+import java.util.Objects;
+
+import static com.google.common.net.HttpHeaders.CONTENT_TYPE;
+import static curacao.core.servlet.HttpStatus.SC_OK;
 
 public interface CuracaoEntity {
 
     /**
-     * The HTTP response status code that should be returned with this entity. Must be >= 100.
+     * The HTTP response status code that should be returned with this entity. Must be >= 100. Defaults to 200.
      */
-    int getStatus();
+    default int getStatus() {
+        return SC_OK;
+    }
 
     /**
      * The HTTP response MIME Content-Type that should be returned with this entity. The value returned from
-     * calling this method is sent back to the client in the "Content-Type" header. Return null to indicate that
-     * no MIME Content-Type is provided, and therefore, none will be set on the response.
+     * calling this method is sent back to the client in the "Content-Type" header. Defaults to the "Content-Type"
+     * among {@link #getHeaders()} (the first, matched without regard to case), or null if there's none, in which
+     * case none is set on the response. An entity that writes a body should override this or give that header, or
+     * the body is sent without a "Content-Type".
      */
-    String getContentType();
+    @Nullable
+    default String getContentType() {
+        return getHeaders().entries().stream()
+                .filter(header -> CONTENT_TYPE.equalsIgnoreCase(header.getKey()))
+                .map(Map.Entry::getValue)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * The HTTP response headers that should be returned with this entity, by header name; a name with several
+     * values is sent as several headers. Each header replaces any header of the same name already on the response
+     * (set by a filter, say), so the entity has the last word on the headers it names, and leaves the others be.
+     * A "Content-Type" here is what {@link #getContentType()} returns by default; an entity that overrides that to
+     * return another type sends that one instead, since it's set after these.
+     * Header names are matched without regard to case, as in HTTP: two keys that differ only in case are one
+     * header, and the later replaces the earlier. A null value is skipped. Never null: none, the default, is an
+     * empty map.
+     */
+    @Nonnull
+    default Multimap<String, String> getHeaders() {
+        return ImmutableListMultimap.of();
+    }
 
     /**
      * Called when the entity should write itself out to the provided {@link OutputStream}. Note that this

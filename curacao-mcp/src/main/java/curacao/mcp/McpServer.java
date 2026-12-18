@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -118,6 +118,7 @@ public final class McpServer {
         if (builder.title_ != null) {
             serverInfo.put(TITLE, builder.title_);
         }
+
         serverInfo_ = serverInfo.put(VERSION, builder.version_).build();
         instructions_ = builder.instructions_;
         protocolVersions_ = ImmutableList.copyOf(builder.protocolVersions_);
@@ -144,10 +145,9 @@ public final class McpServer {
     }
 
     /**
-     * Handles one message. Empty for a notification (or a client's response to a server
-     * request, which this server never makes): those get no response.
-     *
-     * @param context the request's context, passed to tools and prompts
+     * Handles one message, passing the request's {@code context} to tools and prompts. Empty for
+     * a notification (or a client's response to a server request, which this server never
+     * makes): those get no response.
      */
     public Optional<JsonRpcResponse> handle(
             @Nonnull final JsonRpcRequest request,
@@ -178,6 +178,14 @@ public final class McpServer {
         }
     }
 
+    /**
+     * Whether the server speaks a protocol version.
+     */
+    public boolean supportsProtocolVersion(
+            @Nullable final String protocolVersion) {
+        return protocolVersions_.contains(protocolVersion);
+    }
+
     private static JsonRpcResponse error(
             @Nullable final JsonNode id,
             final int code,
@@ -186,14 +194,6 @@ public final class McpServer {
                 .setId(id)
                 .setError(code, message)
                 .build();
-    }
-
-    /**
-     * Whether the server speaks a protocol version.
-     */
-    public boolean supportsProtocolVersion(
-            @Nullable final String protocolVersion) {
-        return protocolVersions_.contains(protocolVersion);
     }
 
     private Object dispatch(
@@ -230,9 +230,11 @@ public final class McpServer {
         if (!tools_.isEmpty()) {
             capabilities.put(TOOLS, ImmutableMap.of());
         }
+
         if (!prompts_.isEmpty()) {
             capabilities.put(PROMPTS, ImmutableMap.of());
         }
+
         final ImmutableMap.Builder<String, Object> result = ImmutableMap.<String, Object>builder()
                 .put(PROTOCOL_VERSION, version)
                 .put(CAPABILITIES, capabilities)
@@ -241,6 +243,7 @@ public final class McpServer {
         if (StringUtils.isNotBlank(instructions)) {
             result.put(INSTRUCTIONS, instructions);
         }
+
         return result.build();
     }
 
@@ -251,10 +254,12 @@ public final class McpServer {
         if (StringUtils.isBlank(name)) {
             throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "A tool call needs a name.");
         }
+
         final McpTool tool = tools_.get(name);
         if (tool == null) {
             throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Unknown tool: " + name);
         }
+
         final JsonNode arguments = params.path(ARGUMENTS);
         final Map<String, Object> input = arguments.isObject()
                 ? objectMapper_.convertValue(arguments, TOOL_ARGUMENTS) : ImmutableMap.of();
@@ -270,10 +275,13 @@ public final class McpServer {
                     .setError(true)
                     .build();
         }
+
         if (tool.getOutputSchema() != null && !result.isError() && result.getStructuredContent() == null) {
             LOG.warn("MCP tool {} has an output schema but returned no structured content.", name);
         }
+
         LOG.debug("MCP tool call: {} (error: {})", name, result.isError());
+
         return result;
     }
 
@@ -285,6 +293,7 @@ public final class McpServer {
         if (prompt == null) {
             throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Unknown prompt: " + name);
         }
+
         final JsonNode arguments = params.path(ARGUMENTS);
         final Map<String, String> input = arguments.isObject()
                 ? objectMapper_.convertValue(arguments, PROMPT_ARGUMENTS) : ImmutableMap.of();
@@ -294,10 +303,12 @@ public final class McpServer {
                         + argument.getName());
             }
         }
+
         final ImmutableMap.Builder<String, Object> result = ImmutableMap.builder();
         if (prompt.getDescription() != null) {
             result.put(DESCRIPTION, prompt.getDescription());
         }
+
         return result.put(MESSAGES, prompt.getMessages(input, context)).build();
     }
 
@@ -309,6 +320,7 @@ public final class McpServer {
         if (!tool.getRequiredProperties().isEmpty()) {
             schema.put(REQUIRED, tool.getRequiredProperties());
         }
+
         final ImmutableMap.Builder<String, Object> definition = ImmutableMap.<String, Object>builder()
                 .put(NAME, tool.getName())
                 .put(TITLE, tool.getTitle())
@@ -317,9 +329,11 @@ public final class McpServer {
         if (tool.getOutputSchema() != null) {
             definition.put(OUTPUT_SCHEMA, tool.getOutputSchema());
         }
+
         if (tool.getAnnotations() != null) {
             definition.put(ANNOTATIONS, tool.getAnnotations());
         }
+
         return definition.build();
     }
 
@@ -330,12 +344,15 @@ public final class McpServer {
         if (prompt.getTitle() != null) {
             definition.put(TITLE, prompt.getTitle());
         }
+
         if (prompt.getDescription() != null) {
             definition.put(DESCRIPTION, prompt.getDescription());
         }
+
         if (!prompt.getArguments().isEmpty()) {
             definition.put(ARGUMENTS, prompt.getArguments());
         }
+
         return definition.build();
     }
 
@@ -346,22 +363,24 @@ public final class McpServer {
 
         private String title_;
         private Supplier<String> instructions_;
-        private List<String> protocolVersions_ = McpProtocolVersions.ALL;
-        private List<McpTool> tools_ = ImmutableList.of();
-        private List<McpPrompt> prompts_ = ImmutableList.of();
-        private ObjectMapper objectMapper_ = new ObjectMapper();
+        private List<String> protocolVersions_;
+        private List<McpTool> tools_;
+        private List<McpPrompt> prompts_;
+        private ObjectMapper objectMapper_;
 
         /**
-         * A builder for a server with this name and version.
-         *
-         * @param name the server's name, e.g. {@code otium}
-         * @param version the server's version
+         * A builder for a server with this {@code name} (e.g. {@code otium}) and
+         * {@code version}.
          */
         public Builder(
                 @Nonnull final String name,
                 @Nonnull final String version) {
             name_ = checkNotNull(name, "Server name cannot be null.");
             version_ = checkNotNull(version, "Server version cannot be null.");
+            protocolVersions_ = McpProtocolVersions.ALL;
+            tools_ = ImmutableList.of();
+            prompts_ = ImmutableList.of();
+            objectMapper_ = new ObjectMapper();
         }
 
         /**
@@ -399,7 +418,9 @@ public final class McpServer {
                 @Nonnull final List<String> protocolVersions) {
             checkArgument(!checkNotNull(protocolVersions, "Protocol versions cannot be null.").isEmpty(),
                     "At least one protocol version is required.");
+
             protocolVersions_ = protocolVersions;
+
             return this;
         }
 

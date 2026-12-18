@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -49,6 +49,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Boots the application in {@code curacao.jetty11.fixtures.broken}, which Curacao can't wire: a controller asks
  * for one {@code Animal} and two components are animals.
+ *
+ * <p>Tests the builder's handling of a failed boot on Jetty 11 (a 503, or with
+ * {@link CuracaoJettyServer.Builder#setFailOnStartupError(boolean)} a failed start), which this module wires
+ * into its {@code WebAppContext}.
  */
 public final class CuracaoJettyServerFailedBootTest {
 

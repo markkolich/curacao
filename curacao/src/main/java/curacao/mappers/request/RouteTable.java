@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -41,12 +41,13 @@ import curacao.core.CuracaoInvokable;
 import curacao.core.CuracaoInvokable.InjectableComponent;
 import curacao.exceptions.reflection.AbstractConfigurationException;
 import curacao.exceptions.reflection.ComponentConfigurationException;
-import curacao.mappers.request.filters.CuracaoRequestFilter;
-import curacao.mappers.request.matchers.CuracaoPathMatcher;
-import curacao.mappers.request.matchers.CuracaoRegexPathMatcher;
+import curacao.filters.CuracaoRequestFilter;
+import curacao.matchers.CuracaoPathMatcher;
+import curacao.matchers.CuracaoRegexPathMatcher;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
+import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +94,14 @@ public final class RouteTable {
     }
 
     /**
+     * Every route, whatever its HTTP method.
+     */
+    @Nonnull
+    public Set<CuracaoInvokable> getAllRoutes() {
+        return ImmutableSet.copyOf(map_.values());
+    }
+
+    /**
      * If no routes were found for the given {@link Route.Method}, this method is guaranteed to return
      * an empty list. That is, it will never return null.
      */
@@ -115,45 +124,89 @@ public final class RouteTable {
         // For each discovered controller class, find all annotated methods inside of it
         // and add them to the routing table.
         for (final Class<?> controller : controllers) {
+            if (controller.isInterface()) {
+                // Curacao finds the classes that implement it as controllers too, but its filters wouldn't reach
+                // them: only superclasses are walked for filters and routes.
+                throw new ComponentConfigurationException("@" + Controller.class.getSimpleName() + " can't be put "
+                        + "on an interface, as it is on " + controller.getName() + ": its filters wouldn't run on "
+                        + "the routes of the classes that implement it. Put it on an abstract base class instead.");
+            } else if (Modifier.isAbstract(controller.getModifiers())) {
+                // It can't be instantiated: its routes and filters reach its subclasses, which are found too.
+                warnIfRoutesAreNeverServed(controller, controllers);
+                continue;
+            }
+
             LOG.debug("Found @{}: {}", Controller.class.getSimpleName(), controller.getCanonicalName());
             // Fetch a list of all @Route annotated controller methods in the controller itself, and any
             // super classes walking up the class hierarchy.
             final Set<java.lang.reflect.Method> methods = getAllRoutesInHierarchy(controller);
             for (final java.lang.reflect.Method method : methods) {
-                final Route route = method.getAnnotation(Route.class);
-                // The actual "path" that the controller method will be called on when a request is received.
-                final String path = route.value();
-                // Attempt to construct a new invokable for the route and add it to the local routing table.
-                try {
-                    final CuracaoInvokable invokable = getInvokableForRoute(controller, method, route);
-                    // A controller method's @Route may map multiple HTTP request method types
-                    // to a single Java method. So, for each supported/annotated method...
-                    for (final Method httpMethod : route.methods()) {
-                        final String mapping = httpMethod + " " + route.matcher().getName() + " " + path;
-                        final String handler = controller.getName() + "." + method.getName()
-                                + Arrays.toString(method.getParameterTypes());
-                        final String existing = mapped.putIfAbsent(mapping, handler);
-                        if (handler.equals(existing)) {
-                            // The same handler again: a method overriding an annotated one in a superclass.
-                            continue;
-                        } else if (existing != null) {
-                            throw new ComponentConfigurationException("Ambiguous route: " + httpMethod + " "
-                                    + path + " is mapped to both " + existing + " and " + handler + ".");
-                        }
-                        builder.put(httpMethod, invokable);
-                        LOG.info("Successfully added route to route table (route={}:{}, invokable={})",
-                                httpMethod, path, invokable);
-                    }
-                } catch (final Exception e) {
-                    // A configuration error, not a failure we can work around: rather than silently drop
-                    // the route, fail startup so the misconfiguration can't go unnoticed.
-                    AbstractConfigurationException.rethrowIfPresent(e);
-                    LOG.error("Failed to add route to routing table (route={}, methods={})", path,
-                            Arrays.toString(route.methods()), e);
-                }
+                addRoute(builder, mapped, controller, method);
             }
         }
+
         return builder.build();
+    }
+
+    /**
+     * Warns about an abstract controller that declares routes no concrete controller serves: since it's never
+     * instantiated, they'd answer 404 without a word.
+     */
+    private static void warnIfRoutesAreNeverServed(
+            final Class<?> controller,
+            final Set<Class<?>> controllers) {
+        final boolean declaresRoutes = !getRoutes().get(controller).isEmpty();
+        final boolean served = controllers.stream()
+                .anyMatch(c -> !Modifier.isAbstract(c.getModifiers()) && controller.isAssignableFrom(c));
+        if (declaresRoutes && !served) {
+            LOG.warn("Abstract @{} {} declares routes, but no concrete controller extends it, so they aren't "
+                    + "served.", Controller.class.getSimpleName(), controller.getCanonicalName());
+        } else {
+            LOG.debug("Skipping abstract @{}: {}", Controller.class.getSimpleName(), controller.getCanonicalName());
+        }
+    }
+
+    /**
+     * Adds a controller method's route to the routing table, once per HTTP method it maps. Fails on a mapping
+     * (HTTP method, matcher and pattern) that another handler already has.
+     */
+    private void addRoute(
+            final ImmutableListMultimap.Builder<Method, CuracaoInvokable> builder,
+            final Map<String, String> mapped,
+            final Class<?> controller,
+            final java.lang.reflect.Method method) {
+        final Route route = method.getAnnotation(Route.class);
+        // The actual "path" that the controller method will be called on when a request is received.
+        final String path = route.value();
+        // Attempt to construct a new invokable for the route and add it to the local routing table.
+        try {
+            final CuracaoInvokable invokable = getInvokableForRoute(controller, method, route);
+            // A controller method's @Route may map multiple HTTP request method types
+            // to a single Java method. So, for each supported/annotated method...
+            for (final Method httpMethod : route.methods()) {
+                final String mapping = httpMethod + " " + route.matcher().getName() + " " + path;
+                final String handler = controller.getName() + "." + method.getName()
+                        + Arrays.toString(method.getParameterTypes());
+                final String existing = mapped.putIfAbsent(mapping, handler);
+                if (handler.equals(existing)) {
+                    // The same handler again: a method overriding an annotated one in a superclass.
+                    continue;
+                } else if (existing != null) {
+                    throw new ComponentConfigurationException("Ambiguous route: " + httpMethod + " "
+                            + path + " is mapped to both " + existing + " and " + handler + ".");
+                }
+
+                builder.put(httpMethod, invokable);
+                LOG.info("Successfully added route to route table (route={}:{}, invokable={})",
+                        httpMethod, path, invokable);
+            }
+        } catch (final Exception e) {
+            // A configuration error, not a failure we can work around: rather than silently drop
+            // the route, fail startup so the misconfiguration can't go unnoticed.
+            AbstractConfigurationException.rethrowIfPresent(e);
+            LOG.error("Failed to add route to routing table (route={}, methods={})", path,
+                    Arrays.toString(route.methods()), e);
+        }
     }
 
     private CuracaoInvokable getInvokableForRoute(
@@ -174,11 +227,12 @@ public final class RouteTable {
                         + method.getName() + "() isn't a valid regular expression: " + e.getMessage());
             }
         }
-        final Class<? extends CuracaoRequestFilter>[] filters = route.filters();
+
+        final Set<Class<? extends CuracaoRequestFilter>> filters = getFilters(controller, route);
         // For each annotation defined filter, add itself and any injectable
         // annotated constructors to the injectable filter list.
         final List<InjectableComponent<? extends CuracaoRequestFilter>> filterList =
-                Lists.newArrayListWithCapacity(filters.length);
+                Lists.newArrayListWithCapacity(filters.size());
         for (final Class<? extends CuracaoRequestFilter> filter : filters) {
             filterList.add(new InjectableComponent<>(filter, getInjectableConstructorForClass(filter)));
         }
@@ -201,6 +255,33 @@ public final class RouteTable {
                 method);
     }
 
+    /**
+     * The filters for a route: those of each {@link Controller} up its controller's class hierarchy, from the
+     * topmost superclass down, then the route's own, each filter class once, where it's first listed.
+     */
+    private static Set<Class<? extends CuracaoRequestFilter>> getFilters(
+            final Class<?> controller,
+            final Route route) {
+        // @Controller isn't @Inherited, and Curacao scans an unannotated subclass of a controller as a controller
+        // too: walk up the hierarchy, so that a superclass's filters always reach its subclasses' routes.
+        final List<Class<?>> hierarchy = Lists.newArrayList();
+        Class<?> clazz = controller;
+        while (clazz != null && !Object.class.equals(clazz)) {
+            hierarchy.add(clazz);
+            clazz = clazz.getSuperclass();
+        }
+
+        final ImmutableSet.Builder<Class<? extends CuracaoRequestFilter>> builder = ImmutableSet.builder();
+        for (final Class<?> type : Lists.reverse(hierarchy)) {
+            final Controller annotation = type.getAnnotation(Controller.class);
+            if (annotation != null) {
+                builder.add(annotation.filters());
+            }
+        }
+
+        return builder.add(route.filters()).build();
+    }
+
     private static Set<java.lang.reflect.Method> getAllRoutesInHierarchy(
             final Class<?> clazz) {
         final Multimap<Class<?>, java.lang.reflect.Method> routes = getRoutes();
@@ -221,6 +302,7 @@ public final class RouteTable {
             // Will be null for "Object" (base class)
             superClass = superClass.getSuperclass();
         }
+
         return builder.build();
     }
 

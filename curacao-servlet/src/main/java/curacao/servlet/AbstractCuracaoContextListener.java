@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -29,16 +29,25 @@ package curacao.servlet;
 import com.google.common.util.concurrent.ListeningExecutorService;
 import curacao.components.ComponentTable;
 import curacao.core.CuracaoCoreObjectMap;
+import curacao.entities.ResponseEntity;
 import curacao.mappers.MapperTable;
 import curacao.mappers.request.RouteTable;
+import org.slf4j.Logger;
+
+import java.lang.reflect.Method;
+import java.util.List;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static com.google.common.collect.ImmutableList.toImmutableList;
 import static curacao.CuracaoConfig.getThreadPoolNameFormat;
 import static curacao.CuracaoConfig.getThreadPoolSize;
 import static curacao.core.CuracaoCoreObjectMap.CONTEXT_KEY_CORE_OBJECT_MAP;
 import static curacao.util.AsyncExecutorServiceFactory.createNewListeningExecutorService;
+import static org.slf4j.LoggerFactory.getLogger;
 
 public abstract class AbstractCuracaoContextListener {
+
+    private static final Logger LOG = getLogger(AbstractCuracaoContextListener.class);
 
     /**
      * A non-final, locally cached copy of the context global core object map.
@@ -77,11 +86,14 @@ public abstract class AbstractCuracaoContextListener {
             executorService.shutdown();
             try {
                 componentTable.destroyAll();
-            } catch (final RuntimeException destroyFailure) {
-                e.addSuppressed(destroyFailure);
+            } catch (final RuntimeException f) {
+                e.addSuppressed(f);
             }
+
             throw e;
         }
+
+        warnOfUnrenderedResponseEntities(routeTable, mapperTable);
 
         coreObjectMap_ = new CuracaoCoreObjectMap(
                 // The Curacao servlet context.
@@ -97,6 +109,36 @@ public abstract class AbstractCuracaoContextListener {
         curacaoServletContext.setAttribute(CONTEXT_KEY_CORE_OBJECT_MAP, coreObjectMap_);
     }
 
+    /**
+     * Warns of the routes that return a {@link ResponseEntity} when no mapper of the application's renders one: each
+     * such response with a body would be sent as a 500.
+     */
+    private static void warnOfUnrenderedResponseEntities(
+            final RouteTable routeTable,
+            final MapperTable mapperTable) {
+        if (mapperTable.hasApplicationReturnTypeMapperFor(ResponseEntity.class)) {
+            return;
+        }
+
+        final List<String> routes = routeTable.getAllRoutes().stream()
+                .map(route -> route.method_)
+                .filter(method -> ResponseEntity.class.isAssignableFrom(method.getReturnType()))
+                .map(AbstractCuracaoContextListener::describe)
+                .distinct()
+                .sorted()
+                .collect(toImmutableList());
+        if (!routes.isEmpty()) {
+            LOG.warn("These routes return a ResponseEntity, but no mapper of the application's renders one, so each "
+                    + "with a body will be sent as a 500: {}. Add a @Mapper for ResponseEntity, such as one extending "
+                    + "curacao.jackson.mappers.AbstractJacksonReturnTypeMapper<ResponseEntity<?>>.", routes);
+        }
+    }
+
+    private static String describe(
+            final Method method) {
+        return method.getDeclaringClass().getName() + "." + method.getName() + "()";
+    }
+
     protected final void destroyCuracaoContext(
             final curacao.core.servlet.ServletContext curacaoServletContext) {
         // https://github.com/markkolich/curacao/issues/6
@@ -106,6 +148,7 @@ public abstract class AbstractCuracaoContextListener {
             if (coreObjectMap_.executorService_ != null) {
                 coreObjectMap_.executorService_.shutdown();
             }
+
             if (coreObjectMap_.componentTable_ != null) {
                 coreObjectMap_.componentTable_.destroyAll();
             }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -49,6 +49,7 @@ public final class QueryParameterExampleController {
         builder.append("long -> ").append(longNumber).append("\n");
         builder.append("character -> ").append(character).append("\n");
         builder.append("boolean (required) -> ").append(bool).append("\n");
+
         return builder.toString();
     }
 
@@ -67,6 +68,7 @@ public final class QueryParameterExampleController {
         builder.append("long -> ").append(longNumber).append("\n");
         builder.append("character -> ").append(character).append("\n");
         builder.append("boolean (required) -> ").append(bool).append("\n");
+
         return builder.toString();
     }
 

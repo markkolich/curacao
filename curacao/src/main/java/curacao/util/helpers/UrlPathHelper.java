@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -110,6 +110,7 @@ public final class UrlPathHelper {
             uri = (slashIndex != -1) ? start + uri.substring(slashIndex) : start;
             semicolonIndex = uri.indexOf(';', semicolonIndex);
         }
+
         return uri;
     }
 
@@ -122,6 +123,7 @@ public final class UrlPathHelper {
             final String start = uri.substring(0, startIndex);
             uri = (endIndex != -1) ? start + uri.substring(endIndex) : start;
         }
+
         return uri;
     }
 
@@ -144,24 +146,31 @@ public final class UrlPathHelper {
                 if (index1 == -1) {
                     return null;
                 }
+
                 c1 = requestUri.charAt(index1);
             }
+
             if (c1 == c2) {
                 continue;
             }
+
             if (ignoreCase && (Character.toLowerCase(c1) == Character.toLowerCase(c2))) {
                 continue;
             }
+
             return null;
         }
+
         if (index2 != mapping.length()) {
             return null;
         }
+
         if (index1 == requestUri.length()) {
             return "";
         } else if (requestUri.charAt(index1) == ';') {
             index1 = requestUri.indexOf('/', index1);
         }
+
         return (index1 != -1) ? requestUri.substring(index1) : "";
     }
 

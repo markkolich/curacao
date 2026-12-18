@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -26,6 +26,7 @@
 
 package curacao.mappers.response;
 
+import com.google.common.collect.Multimap;
 import curacao.core.servlet.AsyncContext;
 import curacao.core.servlet.HttpResponse;
 import curacao.entities.CuracaoEntity;
@@ -33,6 +34,8 @@ import curacao.entities.empty.StatusCodeOnlyCuracaoEntity;
 
 import javax.annotation.Nonnull;
 import java.io.OutputStream;
+import java.util.Collection;
+import java.util.Map;
 
 public abstract class AbstractControllerReturnTypeMapper<T> {
 
@@ -62,13 +65,44 @@ public abstract class AbstractControllerReturnTypeMapper<T> {
             final CuracaoEntity entity) throws Exception {
         try (OutputStream os = response.getOutputStream()) {
             response.setStatus(entity.getStatus());
-            // Only set the Content-Type on the response if the entity has a content type.
-            // A null type means no Content-Type.
-            final String contentType = entity.getContentType();
-            if (contentType != null) {
-                response.setContentType(contentType);
-            }
+
+            setHeaders(response, entity.getHeaders());
+            setContentType(response, entity.getContentType());
+
             entity.write(os);
+        }
+    }
+
+    /**
+     * Sets the Content-Type, after the headers so it wins over one among them. A null type means no Content-Type.
+     */
+    private static void setContentType(
+            final HttpResponse response,
+            final String contentType) {
+        if (contentType != null) {
+            response.setContentType(contentType);
+        }
+    }
+
+    /**
+     * Sets each header, replacing any of the same name already on the response, then adds the name's other values.
+     * A null value is skipped: on some containers, setting one would remove the header instead.
+     */
+    private static void setHeaders(
+            final HttpResponse response,
+            final Multimap<String, String> headers) {
+        for (final Map.Entry<String, Collection<String>> header : headers.asMap().entrySet()) {
+            boolean replaced = false;
+            for (final String value : header.getValue()) {
+                if (value == null) {
+                    continue;
+                } else if (replaced) {
+                    response.addHeader(header.getKey(), value);
+                } else {
+                    response.setHeader(header.getKey(), value);
+                    replaced = true;
+                }
+            }
         }
     }
 

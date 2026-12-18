@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,13 +27,13 @@
 package curacao.util.http;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Lists;
 import curacao.core.servlet.HttpCookie;
 import curacao.core.servlet.HttpResponse;
 import org.junit.jupiter.api.Test;
 
 import java.io.OutputStream;
 import java.io.Writer;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,7 +50,7 @@ public final class CookieBakerTest {
         private final String name_;
         private String value_;
         private String domain_;
-        private int maxAge_ = -1;
+        private int maxAge_;
         private String path_;
         private boolean secure_;
         private boolean httpOnly_;
@@ -60,6 +60,7 @@ public final class CookieBakerTest {
                 final String value) {
             name_ = name;
             value_ = value;
+            maxAge_ = -1;
         }
 
         @Override
@@ -137,7 +138,11 @@ public final class CookieBakerTest {
 
     private static final class TestResponse implements HttpResponse {
 
-        private final List<HttpCookie> cookies_ = new ArrayList<>();
+        private final List<HttpCookie> cookies_;
+
+        private TestResponse() {
+            cookies_ = Lists.newArrayList();
+        }
 
         @Override
         public Object getDelegate() {

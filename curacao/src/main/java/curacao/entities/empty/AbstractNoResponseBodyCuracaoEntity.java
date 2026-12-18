@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,12 +30,10 @@ import curacao.entities.CuracaoEntity;
 
 import java.io.OutputStream;
 
+/**
+ * An entity with no body, and so no Content-Type (the default).
+ */
 public abstract class AbstractNoResponseBodyCuracaoEntity implements CuracaoEntity {
-
-    @Override
-    public final String getContentType() {
-        return null; // Null, intentional to signal "no content type"
-    }
 
     @Override
     public final void write(

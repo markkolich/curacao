@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -75,8 +75,8 @@ public final class SafeListeningExecutorServiceDecorator extends AbstractListeni
         delegate_.shutdown();
     }
 
-    @Override
     @Nonnull
+    @Override
     public List<Runnable> shutdownNow() {
         return delegate_.shutdownNow();
     }
@@ -93,6 +93,7 @@ public final class SafeListeningExecutorServiceDecorator extends AbstractListeni
         if (delegate_.isShutdown()) {
             throw new RejectedExecutionException("Executor is shut down: " + delegate_);
         }
+
         delegate_.execute(new CuracaoRunnable(command));
     }
 

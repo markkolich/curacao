@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,7 +30,7 @@ import curacao.annotations.Controller;
 import curacao.annotations.Route;
 import curacao.annotations.Route.Method;
 import curacao.annotations.parameters.RequestBody;
-import curacao.examples.entities.ExampleGsonEntity;
+import curacao.examples.entities.ExampleGsonRequestEntity;
 import org.slf4j.Logger;
 
 import java.util.Date;
@@ -43,14 +43,15 @@ public final class GsonExampleController {
     private static final Logger LOG = getLogger(GsonExampleController.class);
 
     @Route("^/api/json/gson$")
-    public ExampleGsonEntity getJson() {
+    public ExampleGsonRequestEntity getJson() {
         final Date d = new Date();
-        return new ExampleGsonEntity(d.toString(), d.getTime());
+        // Plain data: ExampleGsonResponseMapper writes it as JSON.
+        return new ExampleGsonRequestEntity(d.toString(), d.getTime());
     }
 
     @Route(value = "^/api/json/gson$", methods = Method.POST)
     public String postJson(
-            @RequestBody final ExampleGsonEntity entity) {
+            @RequestBody final ExampleGsonRequestEntity entity) {
         return entity.toString();
     }
 

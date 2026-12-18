@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -120,9 +120,8 @@ public final class JavaxHttpCookie implements HttpCookie {
     public interface Extensions {
 
         /**
-         * Starts a {@link CookieBaker} that creates {@link JavaxHttpCookie}s.
-         *
-         * @return a new cookie builder
+         * Starts a {@link CookieBaker} that creates {@link JavaxHttpCookie}s, and returns the new
+         * cookie builder.
          */
         static CookieBaker.Builder newCookieBuilder() {
             return new CookieBaker.Builder(JavaxHttpCookie::new);

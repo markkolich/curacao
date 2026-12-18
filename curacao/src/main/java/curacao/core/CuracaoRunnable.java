@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -58,6 +58,7 @@ public final class CuracaoRunnable implements Runnable {
         if (cachedContext == null) {
             cachedContext = EMPTY_IMMUTABLE_MAP;
         }
+
         mdcContextMap_ = cachedContext;
     }
 

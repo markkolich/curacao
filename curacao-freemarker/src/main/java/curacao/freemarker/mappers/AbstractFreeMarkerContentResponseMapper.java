@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -41,9 +41,9 @@ import static curacao.core.servlet.HttpStatus.SC_INTERNAL_SERVER_ERROR;
 import static org.slf4j.LoggerFactory.getLogger;
 
 /**
- * A response mapper that renders {@link FreeMarkerContent}: either the content a controller
- * returns ({@code T} is {@link FreeMarkerContent}), or a page for some other type, e.g. an
- * exception mapper that renders an error page template.
+ * A response mapper that renders its type {@code T} as {@link FreeMarkerContent}: either the
+ * content a controller returns ({@code T} is {@link FreeMarkerContent}), or a page for some other
+ * type, e.g. an exception mapper that renders an error page template.
  *
  * Curacao only discovers mappers in the application's own boot package, so applications extend
  * this with a {@link curacao.annotations.Mapper} of their own, whose
@@ -54,8 +54,6 @@ import static org.slf4j.LoggerFactory.getLogger;
  * If the template fails to render, the failure is logged and a plain-text 500 is sent instead.
  * Without this, Curacao would log the exception and complete the request with nothing written: an
  * empty 200.
- *
- * @param <T> the type this mapper renders
  */
 public abstract class AbstractFreeMarkerContentResponseMapper<T>
         extends AbstractControllerReturnTypeMapper<T> {

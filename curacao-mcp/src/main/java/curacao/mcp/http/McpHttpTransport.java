@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -150,10 +150,8 @@ public final class McpHttpTransport {
     }
 
     /**
-     * Handles a POST: one JSON-RPC message.
-     *
-     * @param request the HTTP request, for its headers
-     * @param body the request body
+     * Handles a POST: one JSON-RPC message, the request {@code body}, with the HTTP
+     * {@code request} for its headers.
      */
     public CuracaoEntity post(
             @Nonnull final HttpRequest request,
@@ -165,11 +163,13 @@ public final class McpHttpTransport {
             return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
                     "This MCP server doesn't accept requests from " + origin + ".");
         }
+
         final String host = request.getHeader(HOST);
         if (host != null && !isAllowed(hostOf(HTTP_SCHEME + host), allowedHosts_)) {
             return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
                     "This MCP server doesn't answer to the host " + host + ".");
         }
+
         if (!isJson(request.getHeader(CONTENT_TYPE))) {
             return error(SC_UNSUPPORTED_MEDIA_TYPE, JsonRpcError.INVALID_REQUEST,
                     "Send JSON-RPC messages with Content-Type: application/json.");
@@ -185,6 +185,7 @@ public final class McpHttpTransport {
                 return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST,
                         "Expected one JSON-RPC message, as a JSON object.");
             }
+
             message = objectMapper_.treeToValue(json, JsonRpcRequest.class);
         } catch (final JsonProcessingException e) {
             return error(SC_BAD_REQUEST, JsonRpcError.PARSE_ERROR, "Invalid JSON: " + e.getOriginalMessage());
@@ -234,6 +235,7 @@ public final class McpHttpTransport {
                 context.addHeader(name, value);
             }
         }
+
         if (contextExtractor_ != null) {
             final Map<String, Object> attributes = contextExtractor_.extract(request);
             if (attributes != null) {
@@ -267,7 +269,8 @@ public final class McpHttpTransport {
         }
 
         try {
-            return MediaType.parse(contentType).withoutParameters().equals(JSON);
+            final MediaType mediaType = MediaType.parse(contentType).withoutParameters();
+            return JSON.equals(mediaType);
         } catch (final IllegalArgumentException e) {
             return false;
         }
@@ -290,14 +293,17 @@ public final class McpHttpTransport {
 
         private final McpServer server_;
 
-        private ObjectMapper objectMapper_ = new ObjectMapper();
-        private Set<String> allowedOriginHosts_ = LOCAL_HOSTS;
-        private Set<String> allowedHosts_ = LOCAL_HOSTS;
+        private ObjectMapper objectMapper_;
+        private Set<String> allowedOriginHosts_;
+        private Set<String> allowedHosts_;
         private McpRequestContextExtractor contextExtractor_;
 
         public Builder(
                 @Nonnull final McpServer server) {
             server_ = checkNotNull(server, "MCP server cannot be null.");
+            objectMapper_ = new ObjectMapper();
+            allowedOriginHosts_ = LOCAL_HOSTS;
+            allowedHosts_ = LOCAL_HOSTS;
         }
 
         /**

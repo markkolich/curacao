@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -30,7 +30,9 @@ import curacao.annotations.Controller;
 import curacao.annotations.Route;
 import curacao.annotations.Route.Method;
 import curacao.annotations.parameters.RequestBody;
-import curacao.examples.entities.ExampleJacksonEntity;
+import curacao.entities.ResponseEntity;
+import curacao.examples.entities.ExampleJacksonRequestEntity;
+import curacao.examples.entities.ExampleJacksonResponse;
 import org.slf4j.Logger;
 
 import java.util.Date;
@@ -43,14 +45,15 @@ public final class JacksonExampleController {
     private static final Logger LOG = getLogger(JacksonExampleController.class);
 
     @Route("^/api/json/jackson$")
-    public ExampleJacksonEntity getJson() {
+    public ResponseEntity<ExampleJacksonResponse> getJson() {
         final Date d = new Date();
-        return new ExampleJacksonEntity(d.toString(), d.getTime());
+        // Plain data: JacksonResponseEntityMapper writes it as JSON.
+        return ResponseEntity.ok(new ExampleJacksonResponse(d.toString(), d.getTime()));
     }
 
     @Route(value = "^/api/json/jackson$", methods = Method.POST)
     public String postJson(
-            @RequestBody final ExampleJacksonEntity entity) {
+            @RequestBody final ExampleJacksonRequestEntity entity) {
         return entity.toString();
     }
 

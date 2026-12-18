@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -32,6 +32,7 @@ import com.google.common.collect.ListMultimap;
 import curacao.core.servlet.HttpCookie;
 import curacao.core.servlet.HttpRequest;
 
+import javax.annotation.Nullable;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
@@ -42,7 +43,11 @@ import java.util.Locale;
  */
 /* package */ final class TestHttpRequest implements HttpRequest {
 
-    private final ListMultimap<String, String> headers_ = LinkedListMultimap.create();
+    private final ListMultimap<String, String> headers_;
+
+    /* package */ TestHttpRequest() {
+        headers_ = LinkedListMultimap.create();
+    }
 
     /**
      * A request from a local, non-browser client: {@code Host: localhost:8080} and JSON.
@@ -51,6 +56,17 @@ import java.util.Locale;
         return new TestHttpRequest()
                 .header("Host", "localhost:8080")
                 .header("Content-Type", "application/json");
+    }
+
+    /**
+     * A {@link #local()} request whose header {@code name} is set to {@code value} alone.
+     */
+    /* package */ static TestHttpRequest localWith(
+            final String name,
+            final String value) {
+        return local()
+                .without(name)
+                .header(name, value);
     }
 
     /* package */ TestHttpRequest header(
@@ -66,11 +82,13 @@ import java.util.Locale;
         return this;
     }
 
+    @Nullable
     @Override
     public Object getDelegate() {
         return null;
     }
 
+    @Nullable
     @Override
     public Object getAttribute(
             final String name) {
@@ -98,6 +116,7 @@ import java.util.Locale;
         return values.build();
     }
 
+    @Nullable
     @Override
     public String getHeader(
             final String name) {
@@ -116,17 +135,20 @@ import java.util.Locale;
         return "/mcp";
     }
 
+    @Nullable
     @Override
     public String getQueryString() {
         return null;
     }
 
+    @Nullable
     @Override
     public String getParameter(
             final String name) {
         return null;
     }
 
+    @Nullable
     @Override
     public String getPathInfo() {
         return null;
@@ -147,6 +169,7 @@ import java.util.Locale;
         return -1L;
     }
 
+    @Nullable
     @Override
     public String getCharacterEncoding() {
         return null;

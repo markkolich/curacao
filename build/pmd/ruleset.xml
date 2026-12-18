@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ruleset name="Curaco PMD Ruleset"
+<ruleset name="Curacao PMD Ruleset"
     xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 http://pmd.sourceforge.net/ruleset_2_0_0.xsd">
 
-    <description>The default Curacao PMD check ruleset.</description>
+    <description>
+        Curacao's PMD rules: kolich-build-config 1.4.4's ruleset (kolich/pmd/ruleset.xml in
+        kolich-parent), less the application library types it lists as allowed.
+    </description>
 
     <rule ref="category/java/bestpractices.xml/CheckResultSet" />
     <rule ref="category/java/bestpractices.xml/UnusedFormalParameter" />
     <rule ref="category/java/bestpractices.xml/UnusedLocalVariable" />
     <rule ref="category/java/bestpractices.xml/AvoidPrintStackTrace" />
-    <rule ref="category/java/bestpractices.xml/AvoidReassigningLoopVariables" />
     <rule ref="category/java/bestpractices.xml/AvoidReassigningParameters" />
     <rule ref="category/java/bestpractices.xml/AvoidStringBufferField" />
     <rule ref="category/java/bestpractices.xml/DefaultLabelNotLastInSwitch" />
@@ -28,6 +30,13 @@
     <rule ref="category/java/bestpractices.xml/UseVarargs" />
     <rule ref="category/java/bestpractices.xml/WhileLoopWithLiteralBoolean" />
     <rule ref="category/java/bestpractices.xml/PrimitiveWrapperInstantiation" />
+    <!--
+        The constant or literal goes on the left of a comparison: "foo".equals(value). Checkstyle's
+        EqualsAvoidNull only sees a plain variable on the left; this also sees value.get().equals("foo").
+    -->
+    <rule ref="category/java/bestpractices.xml/LiteralsFirstInComparisons" />
+    <!-- Output goes through the logger. -->
+    <rule ref="category/java/bestpractices.xml/SystemPrintln" />
     <rule ref="category/java/bestpractices.xml/AvoidReassigningLoopVariables">
         <properties>
             <property name="forReassign" value="allow" />
@@ -70,8 +79,20 @@
         </properties>
     </rule>
     <rule ref="category/java/codestyle.xml/FieldDeclarationsShouldBeAtStartOfClass" />
+    <!-- A test method is named for the behavior it tests and ends in "Test". -->
+    <rule ref="category/java/codestyle.xml/MethodNamingConventions">
+        <properties>
+            <property name="junit4TestPattern" value="[a-z][a-zA-Z0-9]*Test" />
+            <property name="junitJupiterTestPattern" value="[a-z][a-zA-Z0-9]*Test" />
+        </properties>
+    </rule>
 
     <rule ref="category/java/design.xml/CollapsibleIfStatements" />
+    <!-- Immutable by default: a field that is only ever assigned in a constructor is final. -->
+    <rule ref="category/java/design.xml/ImmutableField" />
+    <!-- Failures are thrown as the application's own exception types. -->
+    <rule ref="category/java/design.xml/AvoidThrowingRawExceptionTypes" />
+    <rule ref="category/java/design.xml/AvoidThrowingNullPointerException" />
     <rule ref="category/java/design.xml/ProtectedMemberInFinalClass" />
     <!--
         A good suggestion, but occasionally makes the code less readable and
@@ -93,8 +114,12 @@
             <property name="allowCommentedBlocks" value="true" />
         </properties>
     </rule>
+    <!-- The "{}" placeholders in a log message match the arguments that follow it. -->
+    <rule ref="category/java/errorprone.xml/InvalidLogMessageFormat" />
     <rule ref="category/java/errorprone.xml/JumbledIncrementer" />
     <rule ref="category/java/errorprone.xml/MisplacedNullCheck" />
+    <!-- One logger per class; Checkstyle checks that it is "private static final Logger LOG". -->
+    <rule ref="category/java/errorprone.xml/MoreThanOneLogger" />
     <rule ref="category/java/errorprone.xml/OverrideBothEqualsAndHashcode" />
     <rule ref="category/java/errorprone.xml/ReturnFromFinallyBlock" />
     <rule ref="category/java/errorprone.xml/UnconditionalIfStatement" />

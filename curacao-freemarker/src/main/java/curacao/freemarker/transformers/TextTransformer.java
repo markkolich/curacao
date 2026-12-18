@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -36,10 +36,8 @@ import java.util.function.UnaryOperator;
 public interface TextTransformer extends UnaryOperator<String> {
 
     /**
-     * Transforms the given body.
-     *
-     * @param body the body to transform
-     * @return the transformed body; never null
+     * Transforms the given {@code body} and returns the transformed body, which is never
+     * null.
      */
     @Nonnull
     @Override

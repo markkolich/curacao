@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -82,6 +82,7 @@ public final class CuracaoCoreObjectMap {
     public static CuracaoCoreObjectMap getObjectMapFromContext(
             @Nonnull final ServletContext context) {
         checkNotNull(context, "Servlet context cannot be null.");
+
         return context.getAttribute(CONTEXT_KEY_CORE_OBJECT_MAP);
     }
 

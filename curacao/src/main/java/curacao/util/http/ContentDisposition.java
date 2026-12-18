@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -81,10 +81,11 @@ public final class ContentDisposition {
     private static final String UNSAFE_FILE_NAME_CHARACTERS = "[^a-zA-Z0-9-_]+";
 
     /**
-     * RFC 8187 {@code attr-char}s, which {@code filename*} carries as they are; every other byte is
-     * percent-encoded.
+     * RFC 8187 {@code attr-char}s (ASCII letters, digits and these symbols), which {@code filename*} carries as
+     * they are; every other byte is percent-encoded.
      */
-    private static final String ATTR_CHARS = "!#$&+-.^_`|~";
+    private static final String ATTR_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+            + "!#$&+-.^_`|~";
 
     private final DispositionType type_;
 
@@ -158,13 +159,13 @@ public final class ContentDisposition {
         final StringBuilder sb = new StringBuilder(value.length() * 3);
         for (final byte b : value.getBytes(StandardCharsets.UTF_8)) {
             final int c = b & 0xFF;
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                    || ATTR_CHARS.indexOf(c) >= 0) {
+            if (ATTR_CHARS.indexOf(c) >= 0) {
                 sb.append((char) c);
             } else {
                 sb.append('%').append(String.format(Locale.ROOT, "%02X", c));
             }
         }
+
         return sb.toString();
     }
 

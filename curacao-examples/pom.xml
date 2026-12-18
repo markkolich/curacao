@@ -9,7 +9,7 @@
     <parent>
         <groupId>curacao</groupId>
         <artifactId>curacao-parent</artifactId>
-        <version>8.1.0-SNAPSHOT</version>
+        <version>9.0.0-SNAPSHOT</version>
     </parent>
 
     <properties>
@@ -123,18 +123,23 @@
             </activation>-->
             <build>
                 <plugins>
+                    <!--
+                        Jetty 12's plugin for its EE11 (Servlet 6.1) environment, which runs JSPs too. It
+                        needs Maven itself to run on Java 17 or later; the examples still compile for 11.
+                    -->
                     <plugin>
-                        <groupId>org.eclipse.jetty</groupId>
-                        <artifactId>jetty-maven-plugin</artifactId>
-                        <version>${jetty-11.version}</version>
+                        <groupId>org.eclipse.jetty.ee11</groupId>
+                        <artifactId>jetty-ee11-maven-plugin</artifactId>
+                        <version>${jetty-12.version}</version>
                         <configuration>
                             <webApp>
                                 <contextPath>/curacao</contextPath>
                                 <!-- Intentionally skip scanning JARs for Servlet 3 annotations. -->
-                                <WebInfIncludeJarPattern>^$</WebInfIncludeJarPattern>
+                                <webInfIncludeJarPattern>^$</webInfIncludeJarPattern>
                                 <containerIncludeJarPattern>^$</containerIncludeJarPattern>
                             </webApp>
-                            <scanIntervalSeconds>0</scanIntervalSeconds>
+                            <!-- Never redeploy. -->
+                            <scan>-1</scan>
                         </configuration>
                         <executions>
                             <execution>

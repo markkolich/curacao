@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -55,10 +55,8 @@ public final class HtmlMinifier implements TextTransformer {
             Pattern.compile("^[\\r\\n]+"));
 
     /**
-     * Strips whitespace and other non-printable HTML characters between tags.
-     *
-     * @param html the string to minify
-     * @return the minified response
+     * Strips whitespace and other non-printable HTML characters between tags from the given
+     * {@code html}, and returns the minified result.
      */
     @Nonnull
     @Override

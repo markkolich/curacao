@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -39,6 +39,12 @@ public abstract class AbstractConfigurationException extends CuracaoException {
     protected AbstractConfigurationException(
             final String message) {
         super(message);
+    }
+
+    protected AbstractConfigurationException(
+            final String message,
+            final Exception cause) {
+        super(message, cause);
     }
 
     /**

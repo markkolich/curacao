@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -41,6 +41,7 @@ import static com.google.common.net.HttpHeaders.USER_AGENT;
 public final class ReverseUserAgentArgumentMapper
         extends AbstractControllerArgumentMapper<ReverseUserAgent> {
 
+    @Nullable
     @Override
     public ReverseUserAgent resolve(
             @Nullable final Annotation annotation,

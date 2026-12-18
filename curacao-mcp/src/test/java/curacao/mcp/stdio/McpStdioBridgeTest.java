@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -82,6 +82,7 @@ public final class McpStdioBridgeTest {
                     os.write(body);
                 }
             }
+
             exchange.close();
         });
         server_.start();
@@ -102,8 +103,9 @@ public final class McpStdioBridgeTest {
 
         // One reply per request, none for the notification, and each on one line.
         assertEquals(2, replies.size());
-        final Set<String> ids = ImmutableSet.of(replies.get(0).path("id").asText(),
-                replies.get(1).path("id").asText());
+        final String firstId = replies.get(0).path("id").asText();
+        final String secondId = replies.get(1).path("id").asText();
+        final Set<String> ids = ImmutableSet.of(firstId, secondId);
         assertEquals(ImmutableSet.of("1", "two"), ids);
         assertTrue(replies.get(0).path("result").isObject());
         // Every request went out as HTTP/1.1.
@@ -144,6 +146,7 @@ public final class McpStdioBridgeTest {
                 replies.add(MAPPER.readTree(line));
             }
         }
+
         return replies;
     }
 

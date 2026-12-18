@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -28,13 +28,20 @@ package curacao.exceptions.reflection;
 
 /**
  * The components in the boot package can't be wired as declared: an ambiguous injection, more than one primary
- * component, an invalid replacement, or a circular dependency. Thrown at startup, never guessed around.
+ * component, an invalid replacement, a circular dependency, or a class in the boot package that can't be loaded.
+ * Thrown at startup, never guessed around.
  */
 public final class ComponentConfigurationException extends AbstractConfigurationException {
 
     public ComponentConfigurationException(
             final String message) {
         super(message);
+    }
+
+    public ComponentConfigurationException(
+            final String message,
+            final Exception cause) {
+        super(message, cause);
     }
 
 }

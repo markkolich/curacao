@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -125,8 +125,10 @@ public interface McpToolResult {
                 @Nonnull final ObjectMapper objectMapper) throws JsonProcessingException {
             checkNotNull(structuredContent, "Structured content cannot be null.");
             checkNotNull(objectMapper, "Object mapper cannot be null.");
+
             structuredContent_ = structuredContent;
             text_ = objectMapper.writeValueAsString(structuredContent);
+
             return this;
         }
 

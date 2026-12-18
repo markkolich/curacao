@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -83,6 +83,7 @@ public final class Utf8TextEntity extends AbstractAppendableCuracaoEntity {
         return status_;
     }
 
+    @Nonnull
     @Override
     public String getContentType() {
         return mediaType_.toString();
@@ -110,10 +111,12 @@ public final class Utf8TextEntity extends AbstractAppendableCuracaoEntity {
                 if (transformed != null) {
                     return transformed;
                 }
+
                 LOG.warn("Transformer returned a null body; skipping it: {}", transformer);
             } catch (final Exception e) {
                 LOG.warn("Transformer failed; skipping it: {}", transformer, e);
             }
+
             return body;
         };
     }
@@ -121,25 +124,28 @@ public final class Utf8TextEntity extends AbstractAppendableCuracaoEntity {
     public static final class Builder {
 
         private final MediaType mediaType_;
-        private int status_ = SC_OK;
+        private int status_;
         private String body_;
 
-        private final ImmutableList.Builder<TextTransformer> transformers_ = ImmutableList.builder();
+        private final ImmutableList.Builder<TextTransformer> transformers_;
 
         /**
-         * Starts an entity of the given media type.
-         *
-         * @param mediaType the media type, e.g. {@link MediaType#HTML_UTF_8}
+         * Starts an entity of the given {@code mediaType}, e.g. {@link MediaType#HTML_UTF_8},
+         * with status {@code 200}.
          */
         public Builder(
                 @Nonnull final MediaType mediaType) {
             mediaType_ = checkNotNull(mediaType, "Media type cannot be null.");
+            status_ = SC_OK;
+            transformers_ = ImmutableList.builder();
         }
 
         public Builder setStatus(
                 @Nonnegative final int status) {
             checkArgument(status >= SC_OK, "HTTP response status cannot be < " + SC_OK);
+
             status_ = status;
+
             return this;
         }
 

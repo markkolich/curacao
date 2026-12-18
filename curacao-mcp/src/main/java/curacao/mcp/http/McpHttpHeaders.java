@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -29,23 +29,27 @@ package curacao.mcp.http;
 /**
  * The HTTP headers MCP's Streamable HTTP transport defines.
  */
-public interface McpHttpHeaders {
+public final class McpHttpHeaders {
 
     /**
      * The protocol version negotiated on {@code initialize}, sent by clients on every later
      * request.
      */
-    String MCP_PROTOCOL_VERSION = "MCP-Protocol-Version";
+    public static final String MCP_PROTOCOL_VERSION = "MCP-Protocol-Version";
 
     /**
      * A session id. This library's transport is stateless and never assigns one.
      */
-    String MCP_SESSION_ID = "MCP-Session-Id";
+    public static final String MCP_SESSION_ID = "MCP-Session-Id";
 
     /**
      * The last server-sent event a client received, for resuming a stream. This library's
      * transport has no event streams.
      */
-    String LAST_EVENT_ID = "Last-Event-ID";
+    public static final String LAST_EVENT_ID = "Last-Event-ID";
+
+    // Cannot instantiate
+    private McpHttpHeaders() {
+    }
 
 }

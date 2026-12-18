@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Mark S. Kolich
+ * Copyright (c) 2027 Mark S. Kolich
  * https://mark.koli.ch
  *
  * Permission is hereby granted, free of charge, to any person
@@ -28,10 +28,9 @@ package curacao.util.helpers;
 
 import curacao.core.servlet.HttpRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 public final class UrlPathHelperTest {
 
@@ -50,8 +49,8 @@ public final class UrlPathHelperTest {
 
     private static HttpRequest request(
             final String uri) {
-        final HttpRequest request = mock(HttpRequest.class);
-        when(request.getRequestURI()).thenReturn(uri);
+        final HttpRequest request = Mockito.mock(HttpRequest.class);
+        Mockito.when(request.getRequestURI()).thenReturn(uri);
 
         return request;
     }
