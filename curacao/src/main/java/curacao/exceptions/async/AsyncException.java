@@ -29,6 +29,8 @@ package curacao.exceptions.async;
 import curacao.context.CuracaoContext;
 import curacao.exceptions.CuracaoException;
 
+import javax.annotation.Nullable;
+
 public class AsyncException extends CuracaoException {
 
     private final CuracaoContext ctx_;
@@ -40,6 +42,18 @@ public class AsyncException extends CuracaoException {
         ctx_ = ctx;
     }
 
+    public AsyncException(
+            final String message,
+            final CuracaoContext ctx,
+            final Exception cause) {
+        super(message, cause);
+        ctx_ = ctx;
+    }
+
+    /**
+     * The request's context, or null for an exception thrown by the request's lifecycle wrappers.
+     */
+    @Nullable
     public CuracaoContext getContext() {
         return ctx_;
     }
@@ -60,6 +74,19 @@ public class AsyncException extends CuracaoException {
                 final String message,
                 final CuracaoContext ctx) {
             super(message, ctx);
+        }
+
+    }
+
+    /**
+     * Thrown when a request is used after it has completed, such as by a controller that is still running after its
+     * request timed out.
+     */
+    public static final class WithCompletedRequest extends AsyncException {
+
+        public WithCompletedRequest(
+                final String message) {
+            super(message, null);
         }
 
     }

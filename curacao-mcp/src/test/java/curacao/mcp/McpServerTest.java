@@ -127,6 +127,10 @@ public final class McpServerTest {
         public List<McpPromptMessage> getMessages(
                 final Map<String, String> arguments,
                 final McpRequestContext context) {
+            if ("explode".equals(arguments.get("mood"))) {
+                throw new IllegalStateException("exploded");
+            }
+
             final McpPromptMessage message = new McpPromptMessage.Builder()
                     .setText("Hello, " + arguments.getOrDefault("name", "you") + "!")
                     .build();
@@ -223,11 +227,11 @@ public final class McpServerTest {
         assertEquals("hi", ok.at("/result/content/0/text").asText());
         assertFalse(ok.at("/result/isError").asBoolean());
 
-        // A tool that throws gives an error result the model can read, not a JSON-RPC error.
+        // A tool that throws gives an error result the model can read, not a JSON-RPC error, and nothing of the
+        // exception: that stays in the log.
         final JsonNode failed = call("tools/call", "{\"name\":\"echo_text\",\"arguments\":{\"text\":\"boom\"}}");
         assertTrue(failed.at("/result/isError").asBoolean());
-        final String failure = failed.at("/result/content/0/text").asText();
-        assertTrue(failure.startsWith("The tool failed: java.lang.IllegalStateException: exploded"), failure);
+        assertEquals("Tool failure.", failed.at("/result/content/0/text").asText());
 
         final JsonNode invalid = call("tools/call", "{\"name\":\"echo_text\"}");
         assertEquals(JsonRpcError.INVALID_PARAMS, invalid.at("/error/code").asInt());
@@ -245,6 +249,17 @@ public final class McpServerTest {
         assertEquals("Hello, Ada!", prompt.at("/result/messages/0/content/text").asText());
 
         assertEquals(JsonRpcError.INVALID_PARAMS, call("prompts/get", "{\"name\":\"nope\"}").at("/error/code").asInt());
+
+        // Arguments of the wrong type are the caller's error.
+        final JsonNode mistyped = call("prompts/get", "{\"name\":\"hello\",\"arguments\":{\"name\":{}}}");
+        assertEquals(JsonRpcError.INVALID_PARAMS, mistyped.at("/error/code").asInt());
+        assertEquals("Invalid arguments.", mistyped.at("/error/message").asText());
+
+        // A method that fails unexpectedly gives an internal error, without the exception's message.
+        final JsonNode broken = call("prompts/get",
+                "{\"name\":\"hello\",\"arguments\":{\"name\":\"Ada\",\"mood\":\"explode\"}}");
+        assertEquals(JsonRpcError.INTERNAL_ERROR, broken.at("/error/code").asInt());
+        assertEquals("Internal error.", broken.at("/error/message").asText());
 
         final JsonNode missing = call("prompts/get", "{\"name\":\"hello\",\"arguments\":{\"mood\":\"sunny\"}}");
         assertEquals(JsonRpcError.INVALID_PARAMS, missing.at("/error/code").asInt());

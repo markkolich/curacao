@@ -55,8 +55,7 @@ public class CuracaoException extends RuntimeException {
     /**
      * A {@link CuracaoException} sent with an HTTP status and, optionally, headers: a 404, say, or a 401 with its
      * "WWW-Authenticate" challenge. It carries no body. Curacao sends it as its status and headers, with no body;
-     * a response mapper of the application's for it can send a body as well, keeping the status and headers, much
-     * as Spring's {@code ResponseStatusException} or Jersey's {@code WebApplicationException}:
+     * a response mapper of the application's for it can send a body as well, keeping the status and headers:
      *
      * <pre>{@code
      * final ResponseEntity<ApiError> error = exception.toResponseEntity().body(new ApiError(exception.getMessage()));

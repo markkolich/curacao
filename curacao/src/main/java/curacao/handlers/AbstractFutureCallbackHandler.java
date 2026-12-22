@@ -28,6 +28,7 @@ package curacao.handlers;
 
 import com.google.common.util.concurrent.FutureCallback;
 import curacao.context.CuracaoContext;
+import curacao.util.helpers.SafeLogger;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -71,7 +72,7 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
                 LOG.debug("Failed miserably to render 'success' response; abandoning!", e);
             } else if (LOG.isWarnEnabled()) {
                 LOG.warn("Failed miserably to render 'success' response; abandoning! (type={}, message={})",
-                        e.getClass().getCanonicalName(), e.getMessage());
+                        e.getClass().getCanonicalName(), SafeLogger.of(e.getMessage()));
             }
         }
     }
@@ -104,7 +105,7 @@ public abstract class AbstractFutureCallbackHandler implements FutureCallback<Ob
                 LOG.debug("Failed miserably to render 'failure' response; abandoning!", e);
             } else if (LOG.isWarnEnabled()) {
                 LOG.warn("Failed miserably to render 'failure' response; abandoning! (type={}, message={})",
-                        e.getClass().getCanonicalName(), e.getMessage());
+                        e.getClass().getCanonicalName(), SafeLogger.of(e.getMessage()));
             }
         }
     }

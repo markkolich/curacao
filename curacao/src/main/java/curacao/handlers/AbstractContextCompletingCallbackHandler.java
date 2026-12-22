@@ -28,11 +28,13 @@ package curacao.handlers;
 
 import curacao.context.CuracaoContext;
 import curacao.core.servlet.AsyncContext;
+import curacao.core.servlet.HttpResponse;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static curacao.core.servlet.HttpStatus.SC_INTERNAL_SERVER_ERROR;
 import static org.slf4j.LoggerFactory.getLogger;
 
 public abstract class AbstractContextCompletingCallbackHandler extends AbstractFutureCallbackHandler {
@@ -73,7 +75,14 @@ public abstract class AbstractContextCompletingCallbackHandler extends AbstractF
         new AbstractAsyncCompletingCallbackWrapper() {
             @Override
             public void doit() throws Exception {
-                renderFailure(t);
+                final HttpResponse response = ctx_.getResponse();
+                if (response.isCommitted()) {
+                    // The controller already sent part of a response itself: rendering the failure would add to
+                    // it, so cut it off instead.
+                    response.abort();
+                } else {
+                    renderFailure(t);
+                }
             }
 
             @Override
@@ -138,6 +147,9 @@ public abstract class AbstractContextCompletingCallbackHandler extends AbstractF
             if (state_.start()) {
                 try {
                     doit();
+                } catch (final Exception e) {
+                    endFailedResponse();
+                    throw e;
                 } finally {
                     completeQuietly(ctx_.getAsyncContext());
                     ctx_.close();
@@ -154,6 +166,25 @@ public abstract class AbstractContextCompletingCallbackHandler extends AbstractF
                 start();
             } catch (final Exception e) {
                 LOG.warn(message, e);
+            }
+        }
+
+        /**
+         * Ends a response whose render failed, which would otherwise complete as it stands, often as an empty 200.
+         * If none of it was sent, it becomes an empty 500. If part of it was sent, the connection is cut, so the
+         * client can tell the response is incomplete.
+         */
+        private void endFailedResponse() {
+            final HttpResponse response = ctx_.getResponse();
+            try {
+                if (response.isCommitted()) {
+                    response.abort();
+                } else {
+                    response.reset();
+                    response.setStatus(SC_INTERNAL_SERVER_ERROR);
+                }
+            } catch (final Exception e) {
+                LOG.debug("Exception occurred while ending a failed response.", e);
             }
         }
 

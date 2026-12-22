@@ -27,15 +27,22 @@
 package curacao.core;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Lists;
+import com.google.common.collect.Multimap;
+import curacao.annotations.Route.Method;
 import curacao.context.CuracaoContext;
 import curacao.core.CuracaoInvokable.InvokableClassWithInstance;
 import curacao.core.servlet.AsyncContext;
 import curacao.exceptions.CuracaoException;
+import curacao.exceptions.async.AsyncException;
+import curacao.exceptions.routing.MethodNotImplementedException;
+import curacao.exceptions.routing.MethodNotSupportedException;
 import curacao.exceptions.routing.PathNotFoundException;
 import curacao.filters.CuracaoRequestFilter;
 import curacao.mappers.MapperTable;
 import curacao.mappers.request.AbstractControllerArgumentMapper;
+import curacao.mappers.request.RouteTable;
 import curacao.matchers.CuracaoPathMatcher;
 import curacao.util.helpers.UrlPathHelper;
 import org.apache.commons.lang3.tuple.ImmutablePair;
@@ -50,6 +57,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static com.google.common.net.HttpHeaders.ALLOW;
 import static curacao.util.reflection.CuracaoAnnotationUtils.getMapperAnnotation;
 import static org.slf4j.LoggerFactory.getLogger;
 
@@ -66,6 +74,8 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
 
     @Override
     public Object call() throws Exception {
+        // A request that waited for a thread past its timeout has been answered already: don't run it.
+        checkNotCompleted();
         // The path within the application represents the part of the URI
         // without the Servlet context, if any. For example, if the Servlet
         // content is "/foobar" and the incoming request was GET:/foobar/baz,
@@ -78,38 +88,17 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
                 ctx_, pathWithinApplication);
         // Attach the path within the application to the mutable context.
         CuracaoContext.Extensions.setPathWithinApplication(ctx_, pathWithinApplication);
-        // Get a list of all supported application routes based on the incoming HTTP request method.
-        final List<CuracaoInvokable> candidates =
-                CuracaoContext.Extensions.getRouteTable(ctx_).getRoutesByHttpMethod(ctx_.getMethod());
-        LOG.debug("Found {} controller candidates for request: {}:{}", candidates.size(), ctx_.getMethod(),
-                pathWithinApplication);
-        // Check if we found any viable candidates for the incoming HTTP request method.
-        if (candidates.isEmpty()) {
-            // If we didn't find any, immediately bail letting the user know this incoming HTTP request method
-            // just isn't supported by the implementation.
-            throw new PathNotFoundException("Found 0 (zero) controller candidates for request: " + ctx_);
+        final Method method = ctx_.getMethod();
+        if (method == null) {
+            throw new MethodNotImplementedException("Unknown HTTP method for request: " + ctx_);
         }
 
-        // Every route that matches the path; the most specific of them handles the request, as in Spring.
-        final List<Pair<CuracaoInvokable, Map<String, String>>> matches = Lists.newArrayList();
-        for (final CuracaoInvokable i : candidates) { // O(n)
-            LOG.debug("Checking invokable method candidate: {}", i);
-            // Get the matcher instance from the invokable.
-            final CuracaoPathMatcher matcher = i.matcher_.instance_;
-            // The matcher will return 'null' if the provided pattern did not match the path within application.
-            final Map<String, String> pathVars = matcher.match(ctx_, i.pattern_, pathWithinApplication);
-            if (pathVars != null) {
-                // Matched!
-                LOG.debug("Extracted path variables: {}", pathVars);
-                matches.add(ImmutablePair.of(i, pathVars));
-            }
-        }
-
-        // If we found ~some~ method that supports the incoming HTTP request type, but no proper annotated
-        // controller method that matches the request path, that means we've got nothing.
+        // Every route for the request's method that matches the path; the most specific of them handles it.
+        final RouteTable routeTable = CuracaoContext.Extensions.getRouteTable(ctx_);
+        final List<Pair<CuracaoInvokable, Map<String, String>>> matches =
+                getMatches(routeTable.getRoutesByHttpMethod(method), pathWithinApplication);
         if (matches.isEmpty()) {
-            throw new PathNotFoundException("Found no invokable controller method worthy of "
-                    + "servicing request.");
+            throw notFound(routeTable, method, pathWithinApplication);
         }
 
         final Pair<CuracaoInvokable, Map<String, String>> invokablePair =
@@ -125,6 +114,7 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
         for (final InvokableClassWithInstance<? extends CuracaoRequestFilter> filter : invokable.filters_) {
             filter.instance_.filter(ctx_);
         }
+        checkNotCompleted();
 
         // Build the parameter list to be passed into the controller method via reflection.
         final Object[] parameters = buildParameterList(invokable);
@@ -138,9 +128,55 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
     }
 
     /**
+     * The routes among {@code candidates} that match the path, each with its path variables.
+     */
+    private List<Pair<CuracaoInvokable, Map<String, String>>> getMatches(
+            final List<CuracaoInvokable> candidates,
+            final String path) throws Exception {
+        final List<Pair<CuracaoInvokable, Map<String, String>>> matches = Lists.newArrayList();
+        for (final CuracaoInvokable i : candidates) { // O(n)
+            LOG.debug("Checking invokable method candidate: {}", i);
+            final CuracaoPathMatcher matcher = i.matcher_.instance_;
+            // The matcher will return 'null' if the provided pattern did not match the path within application.
+            final Map<String, String> pathVars = matcher.match(ctx_, i.pattern_, path);
+            if (pathVars != null) {
+                LOG.debug("Extracted path variables: {}", pathVars);
+                matches.add(ImmutablePair.of(i, pathVars));
+            }
+        }
+
+        return matches;
+    }
+
+    /**
+     * No route for the request's method matches the path: a 405 naming the methods whose routes do, in an
+     * {@code Allow} header, or a 404 if none do.
+     */
+    private CuracaoException notFound(
+            final RouteTable routeTable,
+            final Method method,
+            final String path) throws Exception {
+        final List<String> allowed = Lists.newArrayList();
+        for (final Method other : Method.values()) {
+            if (other != method && !getMatches(routeTable.getRoutesByHttpMethod(other), path).isEmpty()) {
+                allowed.add(other.name());
+            }
+        }
+
+        if (allowed.isEmpty()) {
+            return new PathNotFoundException("Found no invokable controller method worthy of servicing request: "
+                    + ctx_);
+        }
+
+        final Multimap<String, String> headers = ImmutableListMultimap.of(ALLOW, String.join(", ", allowed));
+        return new MethodNotSupportedException(headers, "HTTP method not supported by the routes for request: "
+                + ctx_);
+    }
+
+    /**
      * The most specific of the routes that matched the path. Two matching routes that are equally specific
-     * (neither has fewer variables and wildcards, nor more literal characters) are a configuration error, as in
-     * Spring: the request fails rather than going to whichever was found first.
+     * (neither has fewer variables and wildcards, nor more literal characters) are a configuration error: the
+     * request fails rather than going to whichever was found first.
      */
     private Pair<CuracaoInvokable, Map<String, String>> mostSpecific(
             final List<Pair<CuracaoInvokable, Map<String, String>>> matches,
@@ -243,6 +279,13 @@ public final class CuracaoControllerInvoker implements Callable<Object> {
         }
 
         return null;
+    }
+
+    private void checkNotCompleted() {
+        if (ctx_.isCompleted()) {
+            throw new AsyncException.WithCompletedRequest("The request was completed before its controller ran: "
+                    + ctx_);
+        }
     }
 
 }

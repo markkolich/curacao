@@ -118,6 +118,10 @@ import static org.slf4j.LoggerFactory.getLogger;
  */
 public final class McpHttpTransport {
 
+    private static final String ID = "id";
+    private static final String JSONRPC = "jsonrpc";
+    private static final String METHOD = "method";
+
     private static final Logger LOG = getLogger(McpHttpTransport.class);
 
     /**
@@ -158,37 +162,31 @@ public final class McpHttpTransport {
             @Nullable final String body) {
         checkNotNull(request, "HTTP request cannot be null.");
 
-        final String origin = request.getHeader(ORIGIN);
-        if (origin != null && !isAllowed(hostOf(origin), allowedOriginHosts_)) {
-            return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
-                    "This MCP server doesn't accept requests from " + origin + ".");
+        final CuracaoEntity refused = refuse(request, body);
+        if (refused != null) {
+            return refused;
         }
 
-        final String host = request.getHeader(HOST);
-        if (host != null && !isAllowed(hostOf(HTTP_SCHEME + host), allowedHosts_)) {
-            return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
-                    "This MCP server doesn't answer to the host " + host + ".");
+        final JsonNode json;
+        try {
+            json = objectMapper_.readTree(body);
+        } catch (final JsonProcessingException e) {
+            return error(SC_BAD_REQUEST, JsonRpcError.PARSE_ERROR, "Invalid JSON.");
         }
 
-        if (!isJson(request.getHeader(CONTENT_TYPE))) {
-            return error(SC_UNSUPPORTED_MEDIA_TYPE, JsonRpcError.INVALID_REQUEST,
-                    "Send JSON-RPC messages with Content-Type: application/json.");
-        } else if (StringUtils.isBlank(body)) {
-            return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST, "A JSON-RPC request body is required.");
+        if (json == null || !json.isObject()) {
+            // JSON-RPC batches were dropped from MCP in protocol version 2025-06-18.
+            return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST,
+                    "Expected one JSON-RPC message, as a JSON object.");
+        } else if (!isValidMessage(json)) {
+            return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST, "Not a valid JSON-RPC message.");
         }
 
         final JsonRpcRequest message;
         try {
-            final JsonNode json = objectMapper_.readTree(body);
-            if (json == null || !json.isObject()) {
-                // JSON-RPC batches were dropped from MCP in protocol version 2025-06-18.
-                return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST,
-                        "Expected one JSON-RPC message, as a JSON object.");
-            }
-
             message = objectMapper_.treeToValue(json, JsonRpcRequest.class);
         } catch (final JsonProcessingException e) {
-            return error(SC_BAD_REQUEST, JsonRpcError.PARSE_ERROR, "Invalid JSON: " + e.getOriginalMessage());
+            return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST, "Not a valid JSON-RPC message.");
         }
 
         final String protocolVersion = request.getHeader(McpHttpHeaders.MCP_PROTOCOL_VERSION);
@@ -215,6 +213,36 @@ public final class McpHttpTransport {
         }
 
         return new StatusCodeOnlyCuracaoEntity(SC_ACCEPTED);
+    }
+
+    /**
+     * The error for a request whose origin, host, content type or body this server refuses, or null if it accepts
+     * them.
+     */
+    @Nullable
+    private CuracaoEntity refuse(
+            final HttpRequest request,
+            @Nullable final String body) {
+        final String origin = request.getHeader(ORIGIN);
+        if (origin != null && !isAllowed(hostOf(origin), allowedOriginHosts_)) {
+            return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
+                    "This MCP server doesn't accept requests from " + origin + ".");
+        }
+
+        final String host = request.getHeader(HOST);
+        if (host != null && !isAllowed(hostOf(HTTP_SCHEME + host), allowedHosts_)) {
+            return error(SC_FORBIDDEN, JsonRpcError.INVALID_REQUEST,
+                    "This MCP server doesn't answer to the host " + host + ".");
+        }
+
+        if (!isJson(request.getHeader(CONTENT_TYPE))) {
+            return error(SC_UNSUPPORTED_MEDIA_TYPE, JsonRpcError.INVALID_REQUEST,
+                    "Send JSON-RPC messages with Content-Type: application/json.");
+        } else if (StringUtils.isBlank(body)) {
+            return error(SC_BAD_REQUEST, JsonRpcError.INVALID_REQUEST, "A JSON-RPC request body is required.");
+        }
+
+        return null;
     }
 
     /**
@@ -254,6 +282,27 @@ public final class McpHttpTransport {
                 .setStatus(status)
                 .setResponse(new JsonRpcResponse.Builder().setError(code, message).build())
                 .build();
+    }
+
+    /**
+     * Whether a message's members have the types JSON-RPC gives them: {@code jsonrpc} and {@code method} strings,
+     * and an {@code id} that's a string, a number or null. Read before the message is, which would turn a number
+     * into a string.
+     */
+    private static boolean isValidMessage(
+            final JsonNode json) {
+        return isStringIfPresent(json.path(JSONRPC)) && isStringIfPresent(json.path(METHOD))
+                && isValidId(json.path(ID));
+    }
+
+    private static boolean isValidId(
+            final JsonNode id) {
+        return id.isMissingNode() || id.isNull() || id.isTextual() || id.isNumber();
+    }
+
+    private static boolean isStringIfPresent(
+            final JsonNode member) {
+        return member.isMissingNode() || member.isTextual();
     }
 
     private static boolean isAllowed(

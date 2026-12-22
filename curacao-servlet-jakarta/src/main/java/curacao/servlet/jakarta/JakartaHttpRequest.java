@@ -112,9 +112,35 @@ public final class JakartaHttpRequest implements HttpRequest {
     }
 
     @Override
+    public String getScheme() {
+        return delegate_.getScheme();
+    }
+
+    @Override
+    public boolean isSecure() {
+        return delegate_.isSecure();
+    }
+
+    @Override
+    public String getRemoteAddr() {
+        return delegate_.getRemoteAddr();
+    }
+
+    @Override
     public String getParameter(
             final String name) {
         return delegate_.getParameter(name);
+    }
+
+    @Override
+    public List<String> getParameterValues(
+            final String name) {
+        final String[] values = delegate_.getParameterValues(name);
+        if (ArrayUtils.isEmpty(values)) {
+            return ImmutableList.of();
+        }
+
+        return ImmutableList.copyOf(values);
     }
 
     @Override
@@ -129,8 +155,9 @@ public final class JakartaHttpRequest implements HttpRequest {
             return ImmutableList.of();
         }
 
+        // Copies, since the container may hand the same cookies to the next request on the connection.
         return Arrays.stream(cookies)
-                .map(JakartaHttpCookie::new)
+                .map(cookie -> new JakartaHttpCookie((Cookie) cookie.clone()))
                 .collect(ImmutableList.toImmutableList());
     }
 

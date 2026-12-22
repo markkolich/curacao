@@ -37,6 +37,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.BiFunction;
 
+import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
@@ -184,12 +185,27 @@ public final class CookieBaker {
             return this;
         }
 
+        /**
+         * Builds the baker.
+         *
+         * @throws IllegalArgumentException if the domain or path holds a {@code ;}, a {@code ,} or a control
+         *     character, which would end the attribute and let the rest add attributes of its own
+         */
         public CookieBaker build() {
             checkNotNull(cookieFactory_, "Cookie factory cannot be null.");
             checkNotNull(name_, "Cookie name cannot be null.");
+            checkArgument(isSafeAttribute(domain_), "Cookie domain cannot hold ';', ',' or a control character.");
+            checkArgument(isSafeAttribute(contextPath_),
+                    "Cookie path cannot hold ';', ',' or a control character.");
 
             return new CookieBaker(cookieFactory_, name_, value_, domain_, contextPath_,
                     maxAge_, isSecure_, isHttpOnly_);
+        }
+
+        private static boolean isSafeAttribute(
+                @Nullable final String attribute) {
+            return attribute == null || attribute.chars().noneMatch(
+                    character -> character == ';' || character == ',' || character < 0x20 || character == 0x7F);
         }
 
     }

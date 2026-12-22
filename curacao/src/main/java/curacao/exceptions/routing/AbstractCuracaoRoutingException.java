@@ -26,6 +26,7 @@
 
 package curacao.exceptions.routing;
 
+import com.google.common.collect.Multimap;
 import curacao.exceptions.CuracaoException;
 
 public abstract class AbstractCuracaoRoutingException extends CuracaoException.WithStatus {
@@ -35,6 +36,13 @@ public abstract class AbstractCuracaoRoutingException extends CuracaoException.W
             final String message,
             final Exception cause) {
         super(status, message, cause);
+    }
+
+    public AbstractCuracaoRoutingException(
+            final int status,
+            final Multimap<String, String> headers,
+            final String message) {
+        super(status, headers, message);
     }
 
 }

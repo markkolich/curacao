@@ -57,6 +57,40 @@ public final class CuracaoDispatcherTest {
     }
 
     @Test
+    public void answersARequestPastAFullQueueWithA503Test() throws Exception {
+        final ListeningExecutorService executor =
+                AsyncExecutorServiceFactory.createNewListeningExecutorService(1, 1, "dispatch-test-%d");
+        final CountDownLatch running = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        try {
+            // One request holds the only thread, and one waits for it.
+            CuracaoDispatcher.submit(executor, () -> {
+                running.countDown();
+                release.await();
+                return "first";
+            }, new RecordingCallback());
+            assertTrue(running.await(5L, TimeUnit.SECONDS));
+            final RecordingCallback queued = new RecordingCallback();
+            CuracaoDispatcher.submit(executor, () -> "queued", queued);
+
+            final RecordingCallback refused = new RecordingCallback();
+            CuracaoDispatcher.submit(executor, () -> "never", refused);
+
+            // Answered at once, on the calling thread.
+            assertTrue(refused.outcome_.isDone());
+            final Object outcome = refused.outcome_.get();
+            assertInstanceOf(ServiceUnavailableException.class, outcome);
+            assertTrue(((Exception) outcome).getMessage().startsWith("Too many requests"));
+
+            release.countDown();
+            assertEquals("queued", queued.outcome_.get(5L, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            executor.shutdown();
+        }
+    }
+
+    @Test
     public void answersARequestInFlightDuringShutdownTest() throws Exception {
         final ListeningExecutorService executor =
                 AsyncExecutorServiceFactory.createNewListeningExecutorService(1, "dispatch-test-%d");

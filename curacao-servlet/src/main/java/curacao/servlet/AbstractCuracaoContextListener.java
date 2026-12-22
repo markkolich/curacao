@@ -39,8 +39,9 @@ import java.util.List;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 import static com.google.common.collect.ImmutableList.toImmutableList;
+import static curacao.CuracaoConfig.getThreadPoolHandlerSize;
 import static curacao.CuracaoConfig.getThreadPoolNameFormat;
-import static curacao.CuracaoConfig.getThreadPoolSize;
+import static curacao.CuracaoConfig.getThreadPoolQueueSize;
 import static curacao.core.CuracaoCoreObjectMap.CONTEXT_KEY_CORE_OBJECT_MAP;
 import static curacao.util.AsyncExecutorServiceFactory.createNewListeningExecutorService;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -59,10 +60,10 @@ public abstract class AbstractCuracaoContextListener {
         checkNotNull(curacaoServletContext, "Curacao servlet context cannot be null.");
 
         // The context global thread pool.
-        final int threadPoolSize = getThreadPoolSize();
+        final int threadPoolSize = getThreadPoolHandlerSize();
         final String threadPoolNameFormat = getThreadPoolNameFormat();
         final ListeningExecutorService executorService =
-                createNewListeningExecutorService(threadPoolSize, threadPoolNameFormat);
+                createNewListeningExecutorService(threadPoolSize, getThreadPoolQueueSize(), threadPoolNameFormat);
 
         // Core components: component mapping table, routing table, response
         // type mapping table, and method argument mapping table.
@@ -128,9 +129,8 @@ public abstract class AbstractCuracaoContextListener {
                 .sorted()
                 .collect(toImmutableList());
         if (!routes.isEmpty()) {
-            LOG.warn("These routes return a ResponseEntity, but no mapper of the application's renders one, so each "
-                    + "with a body will be sent as a 500: {}. Add a @Mapper for ResponseEntity, such as one extending "
-                    + "curacao.jackson.mappers.AbstractJacksonReturnTypeMapper<ResponseEntity<?>>.", routes);
+            LOG.warn("No response mapper writes the body of a ResponseEntity, so these routes send one with a "
+                    + "body as a 500: {}. Add a mapper for ResponseEntity.", routes);
         }
     }
 

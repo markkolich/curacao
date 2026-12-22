@@ -26,9 +26,23 @@
 
 package curacao.exceptions.routing;
 
+import com.google.common.collect.Multimap;
+
 import static curacao.core.servlet.HttpStatus.SC_METHOD_NOT_ALLOWED;
 
+/**
+ * A request whose path a route matches, but not for the request's HTTP method.
+ */
 public final class MethodNotSupportedException extends AbstractCuracaoRoutingException {
+
+    /**
+     * With the {@code Allow} header a 405 carries, naming the methods the path's routes take.
+     */
+    public MethodNotSupportedException(
+            final Multimap<String, String> headers,
+            final String message) {
+        super(SC_METHOD_NOT_ALLOWED, headers, message);
+    }
 
     public MethodNotSupportedException(
             final String message,

@@ -141,11 +141,32 @@ import java.util.Locale;
         return null;
     }
 
+    @Override
+    public String getScheme() {
+        return "http";
+    }
+
+    @Override
+    public boolean isSecure() {
+        return false;
+    }
+
+    @Override
+    public String getRemoteAddr() {
+        return "127.0.0.1";
+    }
+
     @Nullable
     @Override
     public String getParameter(
             final String name) {
         return null;
+    }
+
+    @Override
+    public List<String> getParameterValues(
+            final String name) {
+        return ImmutableList.of();
     }
 
     @Nullable

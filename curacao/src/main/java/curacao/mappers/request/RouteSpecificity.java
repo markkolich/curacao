@@ -26,19 +26,19 @@
 
 package curacao.mappers.request;
 
-import curacao.matchers.CuracaoAntPathMatcher;
 import curacao.matchers.CuracaoPathMatcher;
-import curacao.matchers.CuracaoRegexPathMatcher;
+import curacao.matchers.ant.CuracaoAntPathMatcher;
+import curacao.matchers.regex.CuracaoRegexPathMatcher;
 
 import javax.annotation.Nonnull;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
- * How specific a route's pattern is, for choosing among several routes that match one request, as Spring does:
- * the pattern with fewer variables and wildcards is more specific, and of two with as many, the one with more
- * literal characters. So {@code ^/files/export$} beats {@code ^/files/(?<path>.+)$} for {@code /files/export}.
- * Patterns of a matcher other than Curacao's regex and Ant matchers can't be read, and rank after both.
+ * How specific a route's pattern is, for choosing among several routes that match one request: the pattern with fewer
+ * variables and wildcards is more specific, and of two with as many, the one with more literal characters. So
+ * {@code ^/files/export$} beats {@code ^/files/(?<path>.+)$} for {@code /files/export}. Patterns of a matcher other
+ * than Curacao's regex and Ant matchers can't be read, and rank after both.
  *
  * <p>Instances order from the most specific to the least: {@code a.compareTo(b) < 0} when {@code a} is more
  * specific, and 0 when neither is.

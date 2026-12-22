@@ -36,8 +36,8 @@ public final class CuracaoAnnotationUtils {
 
     /**
      * Simple names of annotations that say whether a parameter may be null, not where its value comes from.
-     * Matched by simple name, so every flavor counts (JSR-305, Jakarta, Spring, Checker Framework, Bean
-     * Validation) without depending on any of them.
+     * Matched by simple name, so every flavor counts (JSR-305, Jakarta, Checker Framework, Bean Validation)
+     * without depending on any of them.
      */
     private static final Set<String> NULLNESS_ANNOTATIONS =
             ImmutableSet.of("Nullable", "Nonnull", "NonNull", "CheckForNull", "NotNull");

@@ -76,7 +76,7 @@ public final class CharacterArgumentMapper extends AbstractControllerArgumentMap
             result = null;
         } else if (character.length() > 1) {
             throw new ParameterValidationException("Can only convert a [String] with length of 1 to a "
-                    + "[Character]; string value '" + character + "'  has length of " + character.length());
+                    + "[Character]; this one has length " + character.length() + ".");
         } else {
             result = character.charAt(0);
         }

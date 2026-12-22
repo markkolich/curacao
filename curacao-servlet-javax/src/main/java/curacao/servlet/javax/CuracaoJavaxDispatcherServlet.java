@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.FutureCallback;
 import curacao.CuracaoConfig;
 import curacao.context.CuracaoContext;
 import curacao.context.CuracaoRequestContext;
+import curacao.context.lifecycle.ContextLifecycle;
 import curacao.core.CuracaoControllerInvoker;
 import curacao.core.CuracaoCoreObjectMap;
 import curacao.handlers.ReturnTypeMapperCallbackHandler;
@@ -74,15 +75,16 @@ public class CuracaoJavaxDispatcherServlet extends GenericServlet {
             final ServletResponse response) throws ServletException, IOException {
         final AsyncContext asyncContext = request.startAsync(request, response);
 
-        final CuracaoContext ctx =
-                new CuracaoRequestContext(coreObjectMap_, new JavaxAsyncContext(asyncContext));
+        // The lifecycle stays here and with the async listener: the context never hands it out.
+        final ContextLifecycle lifecycle = new ContextLifecycle(new JavaxAsyncContext(asyncContext));
+        final CuracaoRequestContext ctx = new CuracaoRequestContext(coreObjectMap_, lifecycle);
 
         final Callable<Object> callable = getRequestCallableForContext(ctx);
         final FutureCallback<Object> callback = getResponseCallbackForContext(ctx);
 
         final long asyncContextTimeoutMs = CuracaoConfig.getAsyncContextTimeoutMs();
         asyncContext.setTimeout(asyncContextTimeoutMs);
-        asyncContext.addListener(new CuracaoJavaxAsyncListener(ctx, callback));
+        asyncContext.addListener(new CuracaoJavaxAsyncListener(lifecycle, ctx, callback));
 
         CuracaoDispatcher.submit(coreObjectMap_.executorService_, callable, callback);
     }

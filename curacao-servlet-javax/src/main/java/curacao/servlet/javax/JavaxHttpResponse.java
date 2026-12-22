@@ -62,6 +62,12 @@ public final class JavaxHttpResponse implements HttpResponse {
     }
 
     @Override
+    public void setContentLengthLong(
+            final long length) {
+        delegate_.setContentLengthLong(length);
+    }
+
+    @Override
     public void setHeader(
             final String name,
             final String value) {
@@ -97,6 +103,22 @@ public final class JavaxHttpResponse implements HttpResponse {
     public void sendRedirect(
             final String location) throws IOException {
         delegate_.sendRedirect(location);
+    }
+
+    @Override
+    public boolean isCommitted() {
+        return delegate_.isCommitted();
+    }
+
+    @Override
+    public void reset() {
+        delegate_.reset();
+    }
+
+    @Override
+    public void abort() throws IOException {
+        // Jetty takes an error status of -1 as "abort the connection", committed or not.
+        delegate_.sendError(-1);
     }
 
     @Override

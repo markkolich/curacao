@@ -34,6 +34,9 @@ import curacao.annotations.Route;
 import curacao.core.servlet.HttpResponse;
 import curacao.entities.CuracaoEntity;
 import curacao.entities.empty.StatusCodeAndHeadersCuracaoEntity;
+import curacao.servlet.jakarta.JakartaHttpCookie;
+import curacao.util.http.CookieBaker;
+import jakarta.servlet.http.Cookie;
 
 import javax.annotation.Nonnull;
 import java.io.OutputStream;
@@ -55,6 +58,27 @@ public final class HeadersController {
                 SINGLE_HEADER, "one",
                 MANY_HEADER, "a",
                 MANY_HEADER, "b"));
+    }
+
+    /**
+     * Sets a secure, strictly same-site cookie, whose {@code SameSite} attribute is set on the container's own cookie
+     * by the factory {@link CookieBaker} creates it with.
+     */
+    @Route("^/headers/cookie$")
+    public CuracaoEntity cookie(
+            final HttpResponse response) {
+        new CookieBaker.Builder((name, value) -> {
+            final Cookie cookie = new Cookie(name, value);
+            cookie.setAttribute("SameSite", "Strict");
+            return new JakartaHttpCookie(cookie);
+        })
+                .setName("session")
+                .setValue("abc")
+                .setSecure(true)
+                .build()
+                .bake(response);
+
+        return new StatusCodeAndHeadersCuracaoEntity(204, ImmutableListMultimap.of());
     }
 
     @Route("^/headers/body$")

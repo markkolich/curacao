@@ -28,15 +28,19 @@ package curacao.context;
 
 import com.google.common.collect.Maps;
 import curacao.annotations.Route.Method;
+import curacao.context.lifecycle.ContextLifecycle;
 import curacao.core.CuracaoCoreObjectMap;
 import curacao.core.servlet.AsyncContext;
 import curacao.core.servlet.HttpRequest;
 import curacao.core.servlet.HttpResponse;
 import curacao.core.servlet.ServletContext;
+import curacao.exceptions.async.AsyncException;
 import curacao.util.helpers.UrlPathHelper;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Map;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -54,15 +58,23 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * memory leaks. We use our own context object here so the consumer can attach whatever they want for the
  * lifetime of the request/response, and have some confidence that it will be GC'ed organically when Curacao
  * is done using it.
+ * <p>
+ * Its async context, request and response are lifecycle wrappers around the container's, from its
+ * {@link ContextLifecycle}: once the request is completed, every call on them throws an
+ * {@link AsyncException.WithCompletedRequest}.
  */
 public final class CuracaoRequestContext implements CuracaoContext {
 
     private final ServletContext servletCtx_;
 
-    private final AsyncContext asyncCtx_;
-    private final HttpRequest request_;
-    private final HttpResponse response_;
+    private final ContextLifecycle lifecycle_;
     private final Method method_;
+
+    /**
+     * The method and URL of the request, kept for {@link #toString()}, since the request itself can no longer be
+     * read once it's been completed.
+     */
+    private final String description_;
 
     /**
      * When this context was created, in milliseconds.
@@ -78,25 +90,23 @@ public final class CuracaoRequestContext implements CuracaoContext {
      */
     private final Map<String, Object> propertyMap_;
 
+    /**
+     * A context for a request, with the {@link ContextLifecycle} its servlet adapter built around the container's
+     * async context. The adapter keeps the lifecycle, for its async listener; this context never hands it out.
+     */
     public CuracaoRequestContext(
             @Nonnull final CuracaoCoreObjectMap coreObjectMap,
-            @Nonnull final AsyncContext asyncCtx) {
+            @Nonnull final ContextLifecycle lifecycle) {
         checkNotNull(coreObjectMap, "Core object map cannot be null.");
-
-        // Probably don't need to check for null here again, but just to be safe in case the Servlet container
-        // somehow violated contract and returned a null async context.
-        asyncCtx_ = checkNotNull(asyncCtx, "Async context cannot be null.");
+        lifecycle_ = checkNotNull(lifecycle, "Context lifecycle cannot be null.");
         // The following extracted from the core object map are guaranteed to be non-null, by enforcement in the
         // core object map constructor itself.
         servletCtx_ = coreObjectMap.servletCtx_;
-        // Local properties
-        request_ = asyncCtx_.getRequest();
-        response_ = asyncCtx_.getResponse();
-        method_ = Method.fromString(request_.getMethod());
+        method_ = Method.fromString(lifecycle_.getRequest().getMethod());
+        description_ = describe(lifecycle_.getRequest());
         creationTime_ = System.currentTimeMillis();
-        // NOTE: Does not need to be a concurrent map because there is only ever one context per thread.
-        // Therefore, this map should only ever be mutated by a single thread.
-        propertyMap_ = Maps.newHashMap();
+        // Synchronized: the request is handled on Curacao's threads, but a timeout renders on the container's.
+        propertyMap_ = Collections.synchronizedMap(Maps.newHashMap());
 
         Extensions.setComponentTable(this, coreObjectMap.componentTable_);
         Extensions.setRouteTable(this, coreObjectMap.routeTable_);
@@ -105,6 +115,11 @@ public final class CuracaoRequestContext implements CuracaoContext {
         // Curacao handles the request asynchronously, and once the dispatch returns, a forwarded or error page
         // request reverts to its original URI.
         Extensions.setPathWithinApplication(this, UrlPathHelper.getPathWithinApplication(this));
+    }
+
+    @Override
+    public boolean isCompleted() {
+        return lifecycle_.isCompleted();
     }
 
     @Override
@@ -121,10 +136,10 @@ public final class CuracaoRequestContext implements CuracaoContext {
     @Nonnull
     @Override
     public AsyncContext getAsyncContext() {
-        return asyncCtx_;
+        return lifecycle_.getAsyncContext();
     }
 
-    @Nonnull
+    @Nullable
     @Override
     public Method getMethod() {
         return method_;
@@ -133,13 +148,13 @@ public final class CuracaoRequestContext implements CuracaoContext {
     @Nonnull
     @Override
     public HttpRequest getRequest() {
-        return request_;
+        return lifecycle_.getRequest();
     }
 
     @Nonnull
     @Override
     public HttpResponse getResponse() {
-        return response_;
+        return lifecycle_.getResponse();
     }
 
     @SuppressWarnings("unchecked")
@@ -162,18 +177,28 @@ public final class CuracaoRequestContext implements CuracaoContext {
      */
     @Override
     public String toString() {
-        final StringBuffer requestUrl = request_.getRequestURL();
-        final String queryString = request_.getQueryString();
+        return description_;
+    }
+
+    /**
+     * Does nothing: the properties stay readable, since a controller still running after its request timed out may
+     * read them, and they go when the context does.
+     */
+    @Override
+    public void close() throws IOException {
+        // Noop
+    }
+
+    private static String describe(
+            final HttpRequest request) {
+        final StringBuffer requestUrl = request.getRequestURL();
+        final String queryString = request.getQueryString();
         if (queryString != null) {
             requestUrl.append("?").append(queryString);
         }
 
-        return "[" + method_ + " " + requestUrl + "]";
-    }
-
-    @Override
-    public void close() throws IOException {
-        propertyMap_.clear();
+        // The container's own method, so one Curacao doesn't know is named too.
+        return "[" + request.getMethod() + " " + requestUrl + "]";
     }
 
 }

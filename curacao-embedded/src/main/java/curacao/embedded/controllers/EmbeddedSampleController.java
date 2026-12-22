@@ -29,7 +29,7 @@ package curacao.embedded.controllers;
 import curacao.annotations.Controller;
 import curacao.annotations.Route;
 import curacao.embedded.entities.SampleMessage;
-import curacao.matchers.CuracaoAntPathMatcher;
+import curacao.matchers.ant.CuracaoAntPathMatcher;
 
 @Controller
 public final class EmbeddedSampleController {

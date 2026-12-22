@@ -198,6 +198,15 @@ renders the page the same way it renders any other 404.
 Requests that reach Curacao but match no route don't go through the error page; your exception mappers
 handle those directly.
 
+Without an error page, Jetty sends its own, which by default shows the exception's message, causes and stack
+trace. It sends one for an error from a servlet you added. It also sends one for a Curacao request that timed out
+while its response was being rendered, before any of it was sent: a 500 that reads "AsyncContext timeout". To hide
+those details, set an error page, or give the context an error handler of your own with `customizeContext`.
+
+Some errors come before a request reaches the context, such as a malformed URI (a 400) or headers that are too large
+(a 431). Those are answered by the server's error handler, not the context's: set yours with
+`customizeServer(server -> server.setErrorHandler(...))`.
+
 ## Filters, handlers and anything else
 
 Anything the builder doesn't cover goes through the two hooks. Each hook runs after the builder is done, in

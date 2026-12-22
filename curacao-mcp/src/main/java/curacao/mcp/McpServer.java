@@ -40,8 +40,8 @@ import curacao.mcp.prompts.McpPrompt;
 import curacao.mcp.prompts.McpPromptArgument;
 import curacao.mcp.tools.McpTool;
 import curacao.mcp.tools.McpToolResult;
+import curacao.util.helpers.SafeLogger;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -173,8 +173,9 @@ public final class McpServer {
         } catch (final CuracaoMcpException e) {
             return Optional.of(error(id, e.getCode(), e.getMessage()));
         } catch (final Exception e) {
+            // The details stay in the log: the message may hold anything, such as a connection string.
             LOG.warn("MCP method failed: {}", request.getMethod(), e);
-            return Optional.of(error(id, JsonRpcError.INTERNAL_ERROR, "Internal error: " + e.getMessage()));
+            return Optional.of(error(id, JsonRpcError.INTERNAL_ERROR, "Internal error."));
         }
     }
 
@@ -224,8 +225,9 @@ public final class McpServer {
         // A client asking for a version this server speaks gets it; any other gets the newest,
         // and decides for itself whether to continue.
         final String version = protocolVersions_.contains(requested) ? requested : protocolVersions_.get(0);
-        LOG.info("MCP client connected: {} (protocol {})", params.path(CLIENT_INFO).path(NAME).asText(UNKNOWN_CLIENT),
-                version);
+        // The client names itself: escaped, so its name can't forge log lines.
+        LOG.info("MCP client connected: {} (protocol {})",
+                SafeLogger.of(params.path(CLIENT_INFO).path(NAME).asText(UNKNOWN_CLIENT)), version);
         final Map<String, Object> capabilities = Maps.newLinkedHashMap();
         if (!tools_.isEmpty()) {
             capabilities.put(TOOLS, ImmutableMap.of());
@@ -260,18 +262,17 @@ public final class McpServer {
             throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Unknown tool: " + name);
         }
 
-        final JsonNode arguments = params.path(ARGUMENTS);
-        final Map<String, Object> input = arguments.isObject()
-                ? objectMapper_.convertValue(arguments, TOOL_ARGUMENTS) : ImmutableMap.of();
+        final Map<String, Object> input = convertArguments(params, TOOL_ARGUMENTS);
         McpToolResult result;
         try {
             result = checkNotNull(tool.call(input, context), "Tool returned a null result: %s", name);
         } catch (final CuracaoMcpException e) {
             throw e;
         } catch (final Exception e) {
+            // The details stay in the log, not in the result the client sees.
             LOG.warn("MCP tool failed: {}", name, e);
             result = new McpToolResult.Builder()
-                    .setText("The tool failed: " + ExceptionUtils.getStackTrace(e))
+                    .setText("Tool failure.")
                     .setError(true)
                     .build();
         }
@@ -294,9 +295,7 @@ public final class McpServer {
             throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Unknown prompt: " + name);
         }
 
-        final JsonNode arguments = params.path(ARGUMENTS);
-        final Map<String, String> input = arguments.isObject()
-                ? objectMapper_.convertValue(arguments, PROMPT_ARGUMENTS) : ImmutableMap.of();
+        final Map<String, String> input = convertArguments(params, PROMPT_ARGUMENTS);
         for (final McpPromptArgument argument : prompt.getArguments()) {
             if (argument.isRequired() && StringUtils.isBlank(input.get(argument.getName()))) {
                 throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Missing required argument: "
@@ -310,6 +309,25 @@ public final class McpServer {
         }
 
         return result.put(MESSAGES, prompt.getMessages(input, context)).build();
+    }
+
+    /**
+     * Reads a call's arguments as {@code type}, or none if it has none. Arguments that don't fit, such as an object
+     * where a prompt takes a string, are the caller's error.
+     */
+    private <T> Map<String, T> convertArguments(
+            final JsonNode params,
+            final TypeReference<Map<String, T>> type) {
+        final JsonNode arguments = params.path(ARGUMENTS);
+        if (!arguments.isObject()) {
+            return ImmutableMap.of();
+        }
+
+        try {
+            return objectMapper_.convertValue(arguments, type);
+        } catch (final IllegalArgumentException e) {
+            throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "Invalid arguments.");
+        }
     }
 
     private static Map<String, Object> describe(

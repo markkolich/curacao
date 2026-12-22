@@ -32,7 +32,7 @@ import java.util.Map;
 
 /**
  * Collects application data from an HTTP request (an authenticated user, a tenant, the remote
- * address from {@link HttpRequest#getDelegate()}) into the
+ * address from {@link HttpRequest#getRemoteAddr()}) into the
  * {@link curacao.mcp.McpRequestContext} that tools and prompts receive.
  *
  * <p>An extractor only collects. To turn a request away (one without credentials, say), use a

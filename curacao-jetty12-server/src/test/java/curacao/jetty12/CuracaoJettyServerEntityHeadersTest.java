@@ -48,6 +48,7 @@ import static com.google.common.net.HttpHeaders.CACHE_CONTROL;
 import static com.google.common.net.HttpHeaders.CONTENT_TYPE;
 import static com.google.common.net.HttpHeaders.WWW_AUTHENTICATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Boots the application in {@code curacao.jetty12.fixtures.app} and checks that the headers an entity carries
@@ -89,6 +90,20 @@ public final class CuracaoJettyServerEntityHeadersTest {
         assertEquals(List.of("one"), response.headers().allValues(HeadersController.SINGLE_HEADER));
         // A name with several values is sent as several headers, in order.
         assertEquals(List.of("a", "b"), response.headers().allValues(HeadersController.MANY_HEADER));
+    }
+
+    @Test
+    public void sendsACookiesSameSiteAttributeTest() throws Exception {
+        final HttpResponse<String> response = get("/headers/cookie");
+
+        assertEquals(204, response.statusCode());
+        final List<String> cookies = response.headers().allValues("Set-Cookie");
+        assertEquals(1, cookies.size(), cookies.toString());
+        final String cookie = cookies.get(0);
+        assertTrue(cookie.startsWith("session=abc"), cookie);
+        assertTrue(cookie.contains("SameSite=Strict"), cookie);
+        assertTrue(cookie.contains("Secure"), cookie);
+        assertTrue(cookie.contains("HttpOnly"), cookie);
     }
 
     @Test

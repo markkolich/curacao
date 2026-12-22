@@ -29,7 +29,7 @@ package curacao.annotations;
 import com.google.common.collect.ImmutableMap;
 import curacao.filters.CuracaoRequestFilter;
 import curacao.matchers.CuracaoPathMatcher;
-import curacao.matchers.CuracaoRegexPathMatcher;
+import curacao.matchers.regex.CuracaoRegexPathMatcher;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.lang.annotation.ElementType;
@@ -55,7 +55,7 @@ public @interface Route {
      */
     enum Method {
 
-        TRACE, OPTIONS, HEAD, GET, POST, PUT, DELETE;
+        TRACE, OPTIONS, HEAD, GET, POST, PUT, PATCH, DELETE;
 
         // Pre-loaded immutable map, which maps the string equivalent of each
         // HTTP request method to its corresponding enum value.

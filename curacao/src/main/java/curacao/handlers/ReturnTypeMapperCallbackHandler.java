@@ -30,6 +30,7 @@ import curacao.context.CuracaoContext;
 import curacao.exceptions.CuracaoException;
 import curacao.mappers.MapperTable;
 import curacao.mappers.response.AbstractControllerReturnTypeMapper;
+import curacao.util.helpers.SafeLogger;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -65,8 +66,9 @@ public final class ReturnTypeMapperCallbackHandler extends AbstractContextComple
                     + "type: {}", t.getClass().getCanonicalName(), t);
         } else if (LOG.isWarnEnabled()) {
             // Log only exception type and message at WARN level - no stack trace
+            // An exception's message can quote the request, so it's escaped.
             LOG.warn("Failure occurred, handling exception (type={}, message={})",
-                    t.getClass().getCanonicalName(), t.getMessage());
+                    t.getClass().getCanonicalName(), SafeLogger.of(t.getMessage()));
         }
 
         lookupAndRender(t);

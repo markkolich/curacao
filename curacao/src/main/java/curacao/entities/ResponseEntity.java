@@ -39,8 +39,8 @@ import static com.google.common.net.HttpHeaders.CONTENT_TYPE;
 import static curacao.core.servlet.HttpStatus.SC_OK;
 
 /**
- * A response as a controller returns it, much as in Spring or Jersey: a status, headers and a body, which is plain
- * data that knows nothing of HTTP or of how it's serialized. It isn't a {@link CuracaoEntity}: a response mapper
+ * A response as a controller returns it: a status, headers and a body, which is plain data that knows nothing of
+ * HTTP or of how it's serialized. It isn't a {@link CuracaoEntity}: a response mapper
  * for {@code ResponseEntity} writes the body, typically as JSON through the one object mapper the application
  * configures, such as with {@code curacao.jackson.entities.JacksonEntity}.
  *
@@ -50,7 +50,7 @@ import static curacao.core.servlet.HttpStatus.SC_OK;
  * return ResponseEntity.status(SC_NO_CONTENT).build();
  * }</pre>
  *
- * <p>A body is never null: {@link #ok} and {@link Builder#body} refuse one (unlike Spring's {@code ok(null)}), and
+ * <p>A body is never null: {@link #ok} and {@link Builder#body} refuse one, and
  * {@link Builder#build()} makes a response without a body. A controller that returns a {@code ResponseEntity} never
  * returns null either: Curacao renders nothing for a null, and the request is left open until it times out.</p>
  *

@@ -29,9 +29,7 @@ package curacao.util;
 import com.google.common.util.concurrent.ListeningExecutorService;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.*;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.lang.Thread.MAX_PRIORITY;
@@ -87,22 +85,49 @@ public final class AsyncExecutorServiceFactory {
 
     // Helpers
 
+    /**
+     * A pool of {@code size} threads, at least one, with no limit on the work waiting for a thread.
+     */
     public static ExecutorService createNewExecutorService(
             final int size,
             final String threadNameFormat) {
+        return createNewExecutorService(size, Integer.MAX_VALUE, threadNameFormat);
+    }
+
+    /**
+     * A pool of {@code size} threads, at least one, that refuses work with a {@link RejectedExecutionException} once
+     * {@code queueSize} tasks are waiting for a thread.
+     */
+    public static ExecutorService createNewExecutorService(
+            final int size,
+            final int queueSize,
+            final String threadNameFormat) {
+        checkArgument(size > 0, "Thread pool size must be at least 1: %s", size);
+        checkArgument(queueSize > 0, "Thread pool queue size must be at least 1: %s", queueSize);
+
+        final BlockingQueue<Runnable> blockingQueue = new LinkedBlockingQueue<>(queueSize);
+
         final ThreadFactory threadFactory = new AsyncExecutorServiceFactory()
                 .setDaemon(true)
                 .setPriority(MAX_PRIORITY)
                 .setThreadNameFormat(threadNameFormat)
                 .build();
 
-        return Executors.newFixedThreadPool(size, threadFactory);
+        return new ThreadPoolExecutor(size, size, 0L, TimeUnit.MILLISECONDS,
+                blockingQueue, threadFactory);
     }
 
     public static ListeningExecutorService createNewListeningExecutorService(
             final int size,
             final String threadNameFormat) {
-        final ExecutorService executorService = createNewExecutorService(size, threadNameFormat);
+        return createNewListeningExecutorService(size, Integer.MAX_VALUE, threadNameFormat);
+    }
+
+    public static ListeningExecutorService createNewListeningExecutorService(
+            final int size,
+            final int queueSize,
+            final String threadNameFormat) {
+        final ExecutorService executorService = createNewExecutorService(size, queueSize, threadNameFormat);
 
         return new SafeListeningExecutorServiceDecorator(executorService);
     }

@@ -32,8 +32,9 @@ import curacao.exceptions.CuracaoException;
  * A protocol error, answered with a JSON-RPC error carrying its code and message. Thrown by the
  * server for an unknown method, tool or prompt, and by tools and prompts for arguments they
  * can't use ({@link curacao.mcp.jsonrpc.JsonRpcError#INVALID_PARAMS}). A tool that runs and
- * fails should return {@link curacao.mcp.tools.McpToolResult#error(String)} instead, so the
- * model sees what went wrong.
+ * fails should instead return a result marked with
+ * {@link curacao.mcp.tools.McpToolResult.Builder#setError(boolean)}, so the model sees what went
+ * wrong.
  */
 public final class CuracaoMcpException extends CuracaoException {
 

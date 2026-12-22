@@ -177,8 +177,10 @@ curacao {
   # How long a request may take before the container times it out. 0 means no timeout.
   async-context-timeout = 30s
 
-  # The threads that handle requests. 0 means an unbounded pool.
-  thread-pool.size = 256
+  # The threads that handle requests, at least 1.
+  thread-pool.handler-size = 256
+  # How many requests may wait for a thread when all are busy. Past that, a request gets a 503.
+  thread-pool.queue-size = 1024
   thread-pool.name-format = "myapp-%d"
 
   # The largest request body a @RequestBody parameter buffers.
@@ -272,6 +274,17 @@ expires. The examples:
 - [AsyncTimeoutController](curacao-examples/src/main/java/curacao/examples/controllers/AsyncTimeoutController.java)
   takes longer than the examples' `async-context-timeout`, to show how a timeout is handled.
 
+When a request times out, Curacao sends the timeout's response and completes the request, but the controller method
+keeps running. If the response was already being rendered, Curacao can't send its own: if none of it was sent yet, the
+container answers with its error page, and otherwise Curacao cuts the connection, so the client can tell the response is
+incomplete. Either way, from then on, the request's `HttpRequest`, `HttpResponse` and `AsyncContext`, and the streams
+and writers they gave out, throw an `AsyncException.WithCompletedRequest` on every call: the container reuses its
+request and response objects for the next request on the same connection, which may be another user's. So a slow method
+can't read the next request or write into its response, and neither can any other thread still holding them. The objects
+`getDelegate()` returns are the container's own, and aren't protected this way: don't keep them, or use them, past the
+method's own work. A long-running method can check `CuracaoContext.isCompleted()` to stop once its request has timed
+out, and a request that waited for a thread past its timeout isn't run at all.
+
 ## Routes
 
 `@Route` maps a controller method to a path pattern and one or more HTTP methods:
@@ -281,6 +294,10 @@ expires. The examples:
 @Route(value = "^/api/users$", methods = Method.POST)     // POST only
 @Route(value = "^/api/mcp$", methods = {GET, DELETE})     // several methods
 ```
+
+The methods are TRACE, OPTIONS, HEAD, GET, POST, PUT, PATCH and DELETE. A request whose path a route matches, but
+not for its method, gets a 405 with an `Allow` header naming the methods that are routed. A method outside that list
+gets a 501.
 
 The pattern is matched against the request's path within the application: its URI without the context path.
 The examples are deployed at `/curacao` with the dispatcher at `/api/*`, so a request for
@@ -301,8 +318,8 @@ public String pathParameters(
 }
 ```
 
-To use Ant-style patterns instead, name the matcher. `{name}` is a variable, `*` matches within a path segment
-and `**` across segments:
+To use Ant-style patterns instead, name the matcher, `curacao.matchers.ant.CuracaoAntPathMatcher`. `{name}` is
+a variable, `*` matches within a path segment and `**` across segments:
 
 ```java
 @Route(value = "/users/{id}", matcher = CuracaoAntPathMatcher.class)
@@ -311,6 +328,11 @@ and `**` across segments:
 [EmbeddedSampleController](curacao-embedded/src/main/java/curacao/embedded/controllers/EmbeddedSampleController.java)
 uses Ant patterns. You can also write your own matcher by implementing
 [CuracaoPathMatcher](curacao/src/main/java/curacao/matchers/CuracaoPathMatcher.java).
+
+Both matchers cap how much work one match can do: a regex runs over a `MaxAttemptsCharSequence`, which gives up after
+a million character reads. A path crafted to make a pattern backtrack then fails the request with a 500 in a few
+milliseconds, instead of taking a thread for minutes. A custom matcher that runs a regex can wrap the path the same
+way, with `new MaxAttemptsCharSequence(path)` from `curacao.matchers`.
 
 ### When several routes match
 
@@ -663,10 +685,46 @@ return ResponseEntity.status(SC_FOUND).header(LOCATION, "/login").build();
 A method that sometimes has a body and sometimes doesn't can declare `ResponseEntity<T>` and return either (see
 [JSON](#json)).
 
+### Cookies
+
+[CookieBaker](curacao/src/main/java/curacao/util/http/CookieBaker.java) builds a cookie and adds it to a response.
+Cookies are `HttpOnly` unless you say otherwise. `JakartaHttpCookie.Extensions.newCookieBuilder()` starts one:
+
+```java
+JakartaHttpCookie.Extensions.newCookieBuilder()
+        .setName("session")
+        .setValue(sessionId)
+        .setSecure(true)
+        .build()
+        .bake(response);
+```
+
+A domain or path that holds a `;`, a `,` or a control character is refused when the baker is built, since it would end
+the attribute and let the rest add attributes of its own. For anything the builder doesn't set, such as a `SameSite`
+attribute, give the builder your own factory, which creates the container's cookie and can set whatever it supports.
+`SameSite=Lax` or `Strict` on a session cookie keeps other sites' forms and scripts from sending it (cross-site request
+forgery):
+
+```java
+new CookieBaker.Builder((name, value) -> {
+    final Cookie cookie = new Cookie(name, value); // jakarta.servlet.http.Cookie
+    cookie.setAttribute("SameSite", "Lax"); // Servlet 6, such as Jetty 12
+    return new JakartaHttpCookie(cookie);
+})
+        .setName("session")
+        .setValue(sessionId)
+        .setSecure(true)
+        .build()
+        .bake(response);
+```
+
+Cookie attributes are new in Servlet 6, so `setAttribute` isn't there on Jetty 11 or with `curacao-servlet-javax`. A
+cookie read from a request, or any `HttpCookie`, gives the container's own cookie through `getDelegate()`.
+
 ### JSON
 
-JSON works as it does in Spring or Jersey: the response types are plain data, and a response mapper serializes
-them through the one object mapper the app configures. Three pieces:
+The response types are plain data, and a response mapper serializes them through the one object mapper the app
+configures. Three pieces:
 
 **Plain data.** A record, a POJO or an interface with `@JsonProperty` getters. It extends no Curacao type, and
 any property name is fine, `status` and `body` included:
@@ -688,9 +746,9 @@ return ResponseEntity.status(SC_CREATED).header(LOCATION, "/users/" + user.id())
 return ResponseEntity.status(SC_NO_CONTENT).build();
 ```
 
-The body is never null: `ok(null)` and `body(null)` throw (unlike Spring's `ok(null)`), and `build()` makes a
-response without one. Never return `null` from a method declared to return a `ResponseEntity`: Curacao renders
-nothing for a null, and the request hangs until it times out (see [Asynchronous and streamed responses](#asynchronous-and-streamed-responses)).
+The body is never null: `ok(null)` and `body(null)` throw, and `build()` makes a response without one. Never return
+`null` from a method declared to return a `ResponseEntity`: Curacao renders nothing for a null, and the request hangs
+until it times out (see [Asynchronous and streamed responses](#asynchronous-and-streamed-responses)).
 
 **A response mapper that writes it.** Configure the `ObjectMapper` once, in a component, and give it to a response
 mapper for `ResponseEntity`. `curacao-jackson`'s
@@ -785,13 +843,13 @@ public final class ApiExceptionMapper extends AbstractJacksonExceptionMapper<Api
 If `toError` throws or returns null, Curacao logs an error and sends the exception's status and headers without a body.
 
 For any other exception, such as a catch-all for `Exception`, extend `AbstractJacksonReturnTypeMapper` and override
-`render`, choosing the status yourself: `renderJson(response, ResponseEntity.status(status).body(error))`. There,
-don't let building the error throw: an exception thrown from a mapper isn't rendered by another mapper, so if nothing
-had been written yet, the client gets an empty 200. Guard against a null message, as above, and anything else that
-could fail.
+`render`, choosing the status yourself: `renderJson(response, ResponseEntity.status(status).body(error))`. There, don't
+let building the error throw: an exception thrown from a mapper isn't rendered by another mapper, so the client gets an
+empty 500 rather than your error. Guard against a null message, as above, and anything else that could fail.
 
-The status and headers are sent before the body is serialized, so if a value can't be serialized, the client has
-already been sent its status and headers, and Curacao logs the exception.
+If a value can't be serialized, Curacao logs the exception. If none of the response was sent yet, the client gets an
+empty 500; if part of it was, its status and headers were already sent, so Curacao cuts the connection, and the client
+can tell the response is incomplete.
 
 If no mapper of yours renders a `ResponseEntity`, Curacao sends one without a body as its status and headers, and
 one with a body as a 500, logging an error, since it can't know how to write the body. So that it doesn't come as a
@@ -814,19 +872,26 @@ were response types and serializers in one.
 An exception thrown by a controller method or a filter is rendered by the response mapper for its type, just
 like a return value. Curacao's own exceptions carry their status:
 
-- `PathNotFoundException` (404) when no route matches, and `MethodNotSupportedException` (405)
+- `PathNotFoundException` (404) when no route matches, `MethodNotSupportedException` (405) when a route matches the
+  path but not the method, and `MethodNotImplementedException` (501) for a method Curacao doesn't know
 - `ResourceNotFoundException` (404) and `ResourceForbiddenException` (403)
 - `MissingRequiredParameterException` and `ParameterValidationException` (400)
 - `RequestTooLargeException` (413) and `UnsupportedMediaTypeException` (415)
-- `ServiceUnavailableException` (503) when a request arrives while the application is shutting down
+- `ServiceUnavailableException` (503) when a request arrives while the application is shutting down, or while too
+  many requests are waiting for a thread
+
+Curacao logs a WARN for each failure it renders, with the exception's message. Line breaks and other control
+characters in that message are escaped, since it can quote the request, so a request can't forge log lines. An
+exception logged with its stack trace, at DEBUG or by your own code, still prints its message as it is. To escape those
+too, do it in your log encoder: with Logback, `%replace(%msg%ex){'[\r\n]+', '\\n'}`, or a JSON encoder.
 
 For your own errors, extend `CuracaoException.WithStatus`, which carries a status and, optionally, headers:
 `new WithStatus(SC_CONFLICT, message)`, or `new WithStatus(SC_UNAUTHORIZED, headers, message)` for a 401 with its
 `WWW-Authenticate` challenge. Either can take a cause as well. It carries no body. Curacao sends it as its status and
-headers, and a mapper of yours can add a body, as in Spring (`ResponseStatusException`) or Jersey
-(`WebApplicationException`): `getStatus()` and `getHeaders()` give them, and `toResponseEntity()` starts a
-`ResponseEntity` with both, so `exception.toResponseEntity().body(error)` sends an error body with the exception's
-status and headers. For a JSON error, `AbstractJacksonExceptionMapper` does that for you (see [JSON](#json)). For example,
+headers, and a mapper of yours can add a body: `getStatus()` and `getHeaders()` give them, and `toResponseEntity()`
+starts a `ResponseEntity` with both, so `exception.toResponseEntity().body(error)` sends an error body with the
+exception's status and headers. For a JSON error, `AbstractJacksonExceptionMapper` does that for you (see
+[JSON](#json)). For example,
 [InvalidOrMissingSessionException](curacao-examples/src/main/java/curacao/examples/exceptions/InvalidOrMissingSessionException.java)
 is a 401.
 
@@ -883,8 +948,10 @@ Inside `render`, `renderEntity(response, entity)` writes any `CuracaoEntity`, so
 hand it off, as the exception mappers above and the [JSON](#json) mappers do. Two mappers of yours for the
 same type fail startup.
 
-An exception thrown from `render` isn't rendered by another mapper: Curacao logs it and abandons the response.
-If nothing had been written yet, the client gets an empty 200, so don't let building the response throw.
+An exception thrown from `render` isn't rendered by another mapper: Curacao logs it. If none of the response was sent
+yet, the client gets an empty 500, without the headers the mapper had set; if part of it was, Curacao cuts the
+connection, so the client can tell the response is incomplete. So don't let building the response throw. (Jetty can cut
+a connection; on a container that can't, the response ends where it stopped.)
 
 A mapper for an interface renders every type that implements it, so one mapper can render a whole family of
 response types, such as every record that implements an app's marker interface.
@@ -894,7 +961,13 @@ response types, such as every record that implements an app's marker interface.
 - **curacao-gson** and **curacao-jackson:** base classes for response mappers that write plain data and errors as JSON.
   See [JSON](#json).
 - **curacao-freemarker:** renders [FreeMarker](https://freemarker.apache.org) templates, with optional HTML
-  minification.
+  minification. Your app builds the FreeMarker `Configuration`, so the safe settings are yours to make:
+  - Escape HTML. Name HTML templates `.ftlh`, which FreeMarker escapes when `setRecognizeStandardFileExtensions(true)`
+    is set (the default from incompatible improvements 2.3.24 on), or call `setOutputFormat(HTMLOutputFormat.INSTANCE)`.
+    Otherwise `${...}` writes request data into the page unescaped.
+  - Call `setNewBuiltinClassResolver(TemplateClassResolver.SAFER_RESOLVER)`, or `ALLOWS_NOTHING_RESOLVER`, so a
+    template can't create arbitrary Java objects with `?new`.
+  - Leave `?api` off. It's off by default (`setAPIBuiltinEnabled(false)`).
 - **curacao-mcp:** serves a [Model Context Protocol](https://modelcontextprotocol.io) server from a controller.
   See the [curacao-mcp README](curacao-mcp/README.md), and
   [McpExampleController](curacao-examples/src/main/java/curacao/examples/controllers/McpExampleController.java)

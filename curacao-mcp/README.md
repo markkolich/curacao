@@ -96,7 +96,7 @@ public final class GetTimeTool implements McpTool {
         final Object timeZone = arguments.get("time_zone");
         if (!(timeZone instanceof String)) {
             // A protocol error: the call itself is malformed.
-            throw new McpException(JsonRpcError.INVALID_PARAMS, "time_zone is required.");
+            throw new CuracaoMcpException(JsonRpcError.INVALID_PARAMS, "time_zone is required.");
         }
 
         final ZoneId zone;
@@ -175,7 +175,8 @@ public final class MorningBriefPrompt implements McpPrompt {
 
 `prompts/list` advertises the arguments, so clients can ask the user for them. Declare one with
 `setRequired(true)` and the server answers a `prompts/get` without it with a `-32602` error, so
-`getMessages()` never sees it missing.
+`getMessages()` never sees it missing. Arguments that aren't strings, such as an object, get a `-32602` error
+too.
 
 ### 3. The server
 
@@ -306,8 +307,8 @@ A tool can report a failure in three ways:
 | What happens in `call()` | What the client gets |
 |---|---|
 | `return new McpToolResult.Builder().setText("...").setError(true).build()` | A result with `isError: true`, which the model reads and can act on. Use this for failures inside the tool |
-| `throw new McpException(code, "...")` | A JSON-RPC error with that code, usually `JsonRpcError.INVALID_PARAMS`. Use this when the call itself is malformed |
-| Any other exception | Logged at WARN, and returned as an error result: "The tool failed: <stack trace>" |
+| `throw new CuracaoMcpException(code, "...")` | A JSON-RPC error with that code, usually `JsonRpcError.INVALID_PARAMS`. Use this when the call itself is malformed |
+| Any other exception | Logged at WARN, and returned as an error result: "Tool failure." (the exception's details stay in the log) |
 
 Annotations are hints that clients may use to decide whether to ask before a call. They never enforce
 anything.
@@ -378,6 +379,7 @@ Every POST is checked in this order:
 | A `Content-Type` other than `application/json` (parameters such as `charset` are fine) | 415 with a `-32600` error |
 | An empty body, a batch or a non-object | 400 with a `-32600` error |
 | Invalid JSON | 400 with a `-32700` parse error |
+| Valid JSON that isn't a JSON-RPC message: a `jsonrpc` or `method` that isn't a string, or an `id` that isn't a string, a number or null | 400 with a `-32600` error |
 | An `MCP-Protocol-Version` the server doesn't speak (not checked on `initialize`) | 400 with a `-32600` error |
 | A request (has an `id`) | 200 with the JSON-RPC response |
 | A notification (no `id`) | 202 with no body |

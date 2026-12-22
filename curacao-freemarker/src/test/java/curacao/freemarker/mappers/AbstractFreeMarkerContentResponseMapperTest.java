@@ -138,8 +138,29 @@ public final class AbstractFreeMarkerContentResponseMapperTest {
         }
 
         @Override
+        public void setContentLengthLong(
+                final long length) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void sendRedirect(
                 final String location) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean isCommitted() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void reset() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void abort() {
             throw new UnsupportedOperationException();
         }
 

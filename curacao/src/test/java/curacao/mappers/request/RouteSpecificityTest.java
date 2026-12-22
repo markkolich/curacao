@@ -26,9 +26,9 @@
 
 package curacao.mappers.request;
 
-import curacao.matchers.CuracaoAntPathMatcher;
 import curacao.matchers.CuracaoPathMatcher;
-import curacao.matchers.CuracaoRegexPathMatcher;
+import curacao.matchers.ant.CuracaoAntPathMatcher;
+import curacao.matchers.regex.CuracaoRegexPathMatcher;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 

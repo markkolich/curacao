@@ -48,7 +48,8 @@ public final class CuracaoConfig {
 
     private static final String THREAD_POOL = "thread-pool";
 
-    private static final String SIZE = "size";
+    private static final String HANDLER_SIZE = "handler-size";
+    private static final String QUEUE_SIZE = "queue-size";
     private static final String NAME_FORMAT = "name-format";
 
     private static final String MAPPERS_REQUEST = "mappers.request";
@@ -141,8 +142,12 @@ public final class CuracaoConfig {
 
     // Thread pool configurations.
 
-    public static int getThreadPoolSize() {
-        return getConfigIntProperty(getThreadPoolConfigPropertyPath(SIZE));
+    public static int getThreadPoolHandlerSize() {
+        return getConfigIntProperty(getThreadPoolConfigPropertyPath(HANDLER_SIZE));
+    }
+
+    public static int getThreadPoolQueueSize() {
+        return getConfigIntProperty(getThreadPoolConfigPropertyPath(QUEUE_SIZE));
     }
 
     public static String getThreadPoolNameFormat() {

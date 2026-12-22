@@ -24,13 +24,15 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package curacao.matchers;
+package curacao.matchers.regex;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import curacao.context.CuracaoContext;
+import curacao.matchers.CuracaoPathMatcher;
+import curacao.matchers.MaxAttemptsCharSequence;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -52,26 +54,36 @@ public final class CuracaoRegexPathMatcher implements CuracaoPathMatcher {
      */
     private static final Pattern NAMED_GROUPS_REGEX = Pattern.compile("\\(\\?<([a-zA-Z][a-zA-Z0-9]*)>");
 
+    /**
+     * Matches the path against the route's regex, run over a {@link MaxAttemptsCharSequence}, so a path crafted to
+     * make it backtrack fails fast with an {@link IllegalStateException} (a 500) instead of tying up a thread. So
+     * does a path that overflows the stack, as some regexes do on long input. A route whose regex doesn't compile
+     * never matches; startup refuses one anyway.
+     */
     @Nullable
     @Override
     public Map<String, String> match(
             @Nonnull final CuracaoContext context,
             @Nonnull final String key,
             @Nonnull final String path) throws Exception {
-        Map<String, String> result = null;
+        final Pattern p;
         try {
             // Load the pre-compiled pattern associated with the routing key.
-            final Pattern p = PatternCache.getInstance().getPattern(key);
-            // Build the matcher, and check if the regex matches the path.
-            final Matcher m = p.matcher(path);
-            if (m.matches()) { // required to prep matcher
-                result = getNamedGroupsAndValues(p.toString(), m);
-            }
+            p = PatternCache.getInstance().getPattern(key);
         } catch (final Exception e) {
-            LOG.warn("Failed to match route using regex (key={}, path={})", key, path, e);
+            LOG.warn("Route regex failed to compile (key={}): {}", key, e.toString());
+            return null;
         }
 
-        return result; // Immutable
+        final Matcher m = p.matcher(new MaxAttemptsCharSequence(path));
+        final boolean matches;
+        try {
+            matches = m.matches(); // required to prep matcher
+        } catch (final StackOverflowError e) {
+            throw new IllegalStateException("Path too long to match against route regex: " + key, e);
+        }
+
+        return matches ? getNamedGroupsAndValues(p.toString(), m) : null; // Immutable
     }
 
     @Nonnull

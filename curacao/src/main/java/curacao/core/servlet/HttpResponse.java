@@ -40,6 +40,13 @@ public interface HttpResponse {
     void setContentType(
             final String type);
 
+    /**
+     * Sets the length of the response body, in bytes, so the container can send a {@code Content-Length} rather than
+     * a chunked body.
+     */
+    void setContentLengthLong(
+            final long length);
+
     void setHeader(
             final String name,
             final String value);
@@ -56,6 +63,25 @@ public interface HttpResponse {
 
     void sendRedirect(
             final String location) throws IOException;
+
+    /**
+     * Whether the status and headers have already been sent, after which they can't be changed.
+     */
+    boolean isCommitted();
+
+    /**
+     * Clears the status, the headers and any body not yet sent.
+     *
+     * @throws IllegalStateException if the response is already committed
+     */
+    void reset();
+
+    /**
+     * Cuts the connection without finishing the response, so the client can tell it's incomplete rather than take
+     * what it got as the whole response: for a response that fails after part of it was sent. Jetty supports this;
+     * on a container that doesn't, it throws an {@link IllegalStateException}.
+     */
+    void abort() throws IOException;
 
     OutputStream getOutputStream() throws IOException;
 

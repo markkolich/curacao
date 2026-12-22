@@ -69,7 +69,36 @@ public interface HttpRequest {
 
     String getQueryString();
 
+    /**
+     * The scheme the request was made with, such as {@code http} or {@code https}. Behind a reverse proxy, the same
+     * caveat applies as for {@link #getRemoteAddr()}.
+     */
+    String getScheme();
+
+    /**
+     * Whether the request was made over a secure channel, such as HTTPS. Behind a reverse proxy, the same caveat
+     * applies as for {@link #getRemoteAddr()}.
+     */
+    boolean isSecure();
+
+    /**
+     * The IP address of the client that sent the request.
+     *
+     * <p>Behind a reverse proxy, this is the proxy's address, unless the container trusts the proxy's forwarding
+     * headers (in Jetty, a {@code ForwardedRequestCustomizer}). Jetty trusts them from anyone who can connect, so
+     * only do that when nothing but the proxy can reach the server, and the proxy replaces {@code X-Forwarded-For}
+     * rather than adding to the client's.</p>
+     */
+    String getRemoteAddr();
+
     String getParameter(
+            final String name);
+
+    /**
+     * Every value of the given query or form parameter, in order, such as both {@code a} and {@code b} for
+     * {@code ?tag=a&tag=b}; empty if there are none. Values from a form body follow those of the query string.
+     */
+    List<String> getParameterValues(
             final String name);
 
     String getPathInfo();

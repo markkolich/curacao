@@ -43,7 +43,7 @@ import curacao.exceptions.reflection.AbstractConfigurationException;
 import curacao.exceptions.reflection.ComponentConfigurationException;
 import curacao.filters.CuracaoRequestFilter;
 import curacao.matchers.CuracaoPathMatcher;
-import curacao.matchers.CuracaoRegexPathMatcher;
+import curacao.matchers.regex.CuracaoRegexPathMatcher;
 import org.slf4j.Logger;
 
 import javax.annotation.Nonnull;

@@ -31,6 +31,7 @@ import curacao.freemarker.transformers.TextTransformer;
 
 import javax.annotation.Nonnull;
 
+import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
@@ -38,6 +39,10 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * scripts with yuicompressor; typically registered after {@link HtmlMinifier}. It keeps no state
  * between calls (each call uses a new htmlcompressor), so one instance can be shared across
  * requests.
+ * <p>
+ * htmlcompressor takes time in proportion to the square of the length of some HTML, such as many unclosed
+ * {@code <pre>}, {@code <!--} or {@code <script} tags: 40 KB of them takes seconds. Don't run it over a page that
+ * embeds a lot of text from a request, or give it a maximum length, past which HTML is passed through uncompressed.
  *
  * This is the only class in this module that uses htmlcompressor and yuicompressor, which are
  * optional dependencies: applications that use it declare both.
@@ -45,13 +50,38 @@ import static com.google.common.base.Preconditions.checkNotNull;
 public final class HtmlCompressor implements TextTransformer {
 
     /**
-     * Compresses the given {@code html}, and returns the compressed HTML.
+     * The longest HTML compressed, in characters; longer HTML is passed through unchanged.
+     */
+    private final int maxLength_;
+
+    /**
+     * Compresses HTML of any length.
+     */
+    public HtmlCompressor() {
+        this(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Compresses HTML up to {@code maxLength} characters long, and passes longer HTML through unchanged.
+     */
+    public HtmlCompressor(
+            final int maxLength) {
+        checkArgument(maxLength >= 0, "Maximum length cannot be negative: %s", maxLength);
+        maxLength_ = maxLength;
+    }
+
+    /**
+     * Compresses the given {@code html}, and returns the compressed HTML, or the HTML unchanged if it's longer than
+     * the maximum length.
      */
     @Nonnull
     @Override
     public String apply(
             @Nonnull final String html) {
         checkNotNull(html, "HTML cannot be null.");
+        if (html.length() > maxLength_) {
+            return html;
+        }
 
         // A new compressor on every call, so this is safe to share across requests.
         // Fully qualified: this class shares htmlcompressor's class name.

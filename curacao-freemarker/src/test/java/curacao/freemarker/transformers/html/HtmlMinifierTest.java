@@ -26,19 +26,68 @@
 
 package curacao.freemarker.transformers.html;
 
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Random;
+import java.util.regex.Pattern;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 public final class HtmlMinifierTest {
 
     private static final HtmlMinifier MINIFIER = new HtmlMinifier();
+
+    /**
+     * The regular expressions the minifier used before, as a reference for what it does: they took time in
+     * proportion to the square of a long run of spaces.
+     */
+    private static final List<Pattern> REFERENCE = ImmutableList.of(
+            Pattern.compile("^[\\x20\\t]+"),
+            Pattern.compile("[\\x20\\t]+$"),
+            Pattern.compile("\\s*(\\r\\n|\\n)+\\s*"),
+            Pattern.compile("^[\\r\\n]+"));
+
+    private static final String CHARACTERS = " \t\n\r\f\u000B\u0085\u2028\u2029a<";
 
     @Test
     public void minifyTest() {
         assertEquals("<html><body><p>hi</p></body></html>",
                 MINIFIER.apply("  <html>\n\t<body>\r\n    <p>hi</p>\n  </body>\n</html>  "));
         assertEquals("", MINIFIER.apply(""));
+    }
+
+    @Test
+    public void minifiesAsTheRegularExpressionsDidTest() {
+        final Random random = new Random(42L);
+        for (int i = 0; i < 50_000; i++) {
+            final StringBuilder html = new StringBuilder();
+            final int length = random.nextInt(24);
+            for (int j = 0; j < length; j++) {
+                html.append(CHARACTERS.charAt(random.nextInt(CHARACTERS.length())));
+            }
+
+            assertEquals(reference(html.toString()), MINIFIER.apply(html.toString()), "Input: " + html);
+        }
+    }
+
+    @Test
+    public void longRunsOfWhitespaceStayFastTest() {
+        final String spaces = "<p>" + " ".repeat(400_000) + "x" + " \r".repeat(200_000) + "</p>";
+        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> MINIFIER.apply(spaces));
+    }
+
+    private static String reference(
+            final String html) {
+        String stripped = html;
+        for (final Pattern pattern : REFERENCE) {
+            stripped = pattern.matcher(stripped).replaceAll("");
+        }
+
+        return stripped;
     }
 
 }

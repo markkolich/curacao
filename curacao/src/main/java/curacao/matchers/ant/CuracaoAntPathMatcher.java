@@ -24,13 +24,15 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package curacao.matchers;
+package curacao.matchers.ant;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import curacao.context.CuracaoContext;
+import curacao.matchers.CuracaoPathMatcher;
+import curacao.matchers.MaxAttemptsCharSequence;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -355,26 +357,38 @@ public final class CuracaoAntPathMatcher implements CuracaoPathMatcher {
      * means zero or more characters; '?' means one and only one character;
      * '{' and '}' indicate a URI template pattern. For example
      * <tt>/users/{user}</tt>.
+     * <p>
+     * A segment with no wildcards or variables is compared as a string, without a regex; variables match line
+     * terminators too; and the regex runs over a {@link MaxAttemptsCharSequence}, so a path crafted to make it
+     * backtrack fails fast with an {@link IllegalStateException} instead of tying up a thread. Matching is always
+     * case-sensitive, and the path separator is always {@code /}.
      */
     private static final class AntPathStringMatcher {
 
         private static final Pattern GLOB_PATTERN =
                 Pattern.compile("\\?|\\*|\\{((?:\\{[^/]+?\\}|[^/{}]|\\\\[{}])+?)\\}");
 
-        private static final String DEFAULT_VARIABLE_PATTERN = "(.*)";
+        private static final String DEFAULT_VARIABLE_PATTERN = "((?s).*)";
 
+        private final String rawPattern_;
+
+        /**
+         * The pattern's regex, or null if the pattern has no wildcards or variables and is compared as a string.
+         */
+        @Nullable
         private final Pattern pattern_;
 
-        private final List<String> variableNames_ = Lists.newLinkedList();
+        private final List<String> variableNames_ = Lists.newArrayList();
 
         public AntPathStringMatcher(
                 final String pattern) {
+            rawPattern_ = pattern;
             final StringBuilder patternBuilder = new StringBuilder();
-            final Matcher m = GLOB_PATTERN.matcher(pattern);
+            final Matcher matcher = GLOB_PATTERN.matcher(pattern);
             int end = 0;
-            while (m.find()) {
-                patternBuilder.append(quote(pattern, end, m.start()));
-                final String match = m.group();
+            while (matcher.find()) {
+                patternBuilder.append(quote(pattern, end, matcher.start()));
+                final String match = matcher.group();
                 if ("?".equals(match)) {
                     patternBuilder.append('.');
                 } else if ("*".equals(match)) {
@@ -383,7 +397,7 @@ public final class CuracaoAntPathMatcher implements CuracaoPathMatcher {
                     final int colonIdx = match.indexOf(':');
                     if (colonIdx == -1) {
                         patternBuilder.append(DEFAULT_VARIABLE_PATTERN);
-                        variableNames_.add(m.group(1));
+                        variableNames_.add(matcher.group(1));
                     } else {
                         final String variablePattern = match.substring(colonIdx + 1, match.length() - 1);
                         patternBuilder.append('(');
@@ -394,11 +408,16 @@ public final class CuracaoAntPathMatcher implements CuracaoPathMatcher {
                     }
                 }
 
-                end = m.end();
+                end = matcher.end();
             }
 
-            patternBuilder.append(quote(pattern, end, pattern.length()));
-            pattern_ = Pattern.compile(patternBuilder.toString());
+            if (end == 0) {
+                // No wildcard or variable was found: this is an exact string match.
+                pattern_ = null;
+            } else {
+                patternBuilder.append(quote(pattern, end, pattern.length()));
+                pattern_ = Pattern.compile(patternBuilder.toString(), Pattern.DOTALL);
+            }
         }
 
         private String quote(
@@ -421,26 +440,32 @@ public final class CuracaoAntPathMatcher implements CuracaoPathMatcher {
         public boolean matchStrings(
                 final String str,
                 final Map<String, String> uriTemplateVariables) {
-            final Matcher matcher = pattern_.matcher(str);
-            if (matcher.matches()) {
-                if (uriTemplateVariables != null) {
-                    checkArgument(variableNames_.size() == matcher.groupCount(),
-                            "The number of capturing groups in the pattern "
-                            + "segment " + pattern_ + " does not match the "
-                            + "number of URI template variables it defines, which "
-                            + "can occur if capturing groups are used in a URI "
-                            + "template regex. Use non-capturing groups instead.");
-                    for (int i = 1; i <= matcher.groupCount(); i++) {
-                        final String name = variableNames_.get(i - 1);
-                        final String value = matcher.group(i);
-                        uriTemplateVariables.put(name, value);
-                    }
-                }
+            if (pattern_ == null) {
+                return rawPattern_.equals(str);
+            }
 
-                return true;
-            } else {
+            final Matcher matcher = pattern_.matcher(new MaxAttemptsCharSequence(str));
+            if (!matcher.matches()) {
                 return false;
             }
+
+            if (uriTemplateVariables != null) {
+                checkArgument(variableNames_.size() == matcher.groupCount(),
+                        "The number of capturing groups in the pattern "
+                        + "segment " + pattern_ + " does not match the "
+                        + "number of URI template variables it defines, which "
+                        + "can occur if capturing groups are used in a URI "
+                        + "template regex. Use non-capturing groups instead.");
+                for (int i = 1; i <= matcher.groupCount(); i++) {
+                    final String name = variableNames_.get(i - 1);
+                    checkArgument(!name.startsWith("*"), "Capturing patterns (%s) are not supported by the "
+                            + "Ant path matcher.", name);
+                    final String value = matcher.group(i);
+                    uriTemplateVariables.put(name, value);
+                }
+            }
+
+            return true;
         }
 
     }

@@ -50,7 +50,8 @@ public final class CuracaoDispatcher {
 
     /**
      * Runs the request's callable on the executor, and its callback with the result. If the executor has shut
-     * down, the request is answered at once with a {@link ServiceUnavailableException} (a 503). If it shuts down
+     * down, or has too many requests waiting for a thread, the request is answered at once with a
+     * {@link ServiceUnavailableException} (a 503). If it shuts down
      * while the request runs, the callback renders the response on the thread that ran the request, rather than
      * the response being dropped and the request left to time out.
      */
@@ -66,7 +67,10 @@ public final class CuracaoDispatcher {
         try {
             future = executor.submit(callable);
         } catch (final RejectedExecutionException e) {
-            callback.onFailure(new ServiceUnavailableException("Shutting down; not accepting requests.", e));
+            final String message = executor.isShutdown()
+                    ? "Shutting down; not accepting requests."
+                    : "Too many requests waiting for a thread; not accepting more.";
+            callback.onFailure(new ServiceUnavailableException(message, e));
             return;
         }
 

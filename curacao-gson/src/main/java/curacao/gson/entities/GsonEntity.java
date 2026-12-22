@@ -46,11 +46,10 @@ import static curacao.core.servlet.HttpStatus.SC_OK;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Writes a value as UTF-8 JSON with a {@link Gson} instance, streaming it to the response, never holding it in
- * memory. It's what a response mapper renders, in the role of a Jersey {@code MessageBodyWriter} or a Spring
- * {@code HttpMessageConverter}: the value is plain data, and the {@code Gson} is the application's own, configured
- * once, typically in a component the response mapper is given. {@code AbstractGsonReturnTypeMapper} is that response
- * mapper, already written.
+ * Writes a value as UTF-8 JSON with a {@link Gson} instance, streaming it to the response, never holding it in memory.
+ * It's what a response mapper renders: the value is plain data, and the {@code Gson} is the application's own,
+ * configured once, typically in a component the response mapper is given. {@code AbstractGsonReturnTypeMapper} is that
+ * response mapper, already written.
  *
  * <p>There's always a body. A {@link ResponseEntity} gives the status, the headers and the body, sent as JSON with the
  * Content-Type it gives, if any, such as {@code application/problem+json}; one without a body is refused, since there's

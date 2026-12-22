@@ -5,7 +5,7 @@
 
     <groupId>curacao</groupId>
     <artifactId>curacao-parent</artifactId>
-    <version>9.0.0-SNAPSHOT</version>
+    <version>9.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <properties>
@@ -114,67 +114,67 @@
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-servlet</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-servlet-jakarta</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-servlet-javax</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-gson</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-jackson</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-freemarker</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-mcp</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-jetty11-server</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-jetty12-server</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-examples</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>curacao</groupId>
                 <artifactId>curacao-embedded</artifactId>
-                <version>9.0.0-SNAPSHOT</version>
+                <version>9.1.0-SNAPSHOT</version>
             </dependency>
 
             <!-- ###################### -->

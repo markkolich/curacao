@@ -96,7 +96,8 @@ public interface McpTool {
      * lists and maps; empty when the call had none), and the {@code context} of the request that
      * made the call: headers, protocol version, and the application's attributes;
      * {@link McpRequestContext#EMPTY} when called directly. Returns the result to send back;
-     * {@link McpToolResult#error(String)} for a failure the model should see.
+     * one marked with {@link McpToolResult.Builder#setError(boolean)} for a failure the model
+     * should see.
      *
      * @throws Exception on a failure; a {@link CuracaoMcpException} becomes a
      *     JSON-RPC error, and anything else an error result

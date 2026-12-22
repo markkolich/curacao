@@ -191,13 +191,24 @@ public interface CuracaoContext extends Closeable {
 
     long getCreationTime();
 
+    /**
+     * Whether the request has been completed, such as by a timeout, after which its request and response can't be
+     * used.
+     */
+    default boolean isCompleted() {
+        return false;
+    }
+
     @Nonnull
     ServletContext getServletContext();
 
     @Nonnull
     AsyncContext getAsyncContext();
 
-    @Nonnull
+    /**
+     * The request's HTTP method, or null for one Curacao doesn't know, which is answered with a 501.
+     */
+    @Nullable
     Route.Method getMethod();
 
     @Nonnull

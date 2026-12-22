@@ -46,6 +46,13 @@ public final class HtmlCompressorTest {
     }
 
     @Test
+    public void passesLongerHtmlThroughTest() {
+        assertEquals(HTML, new HtmlCompressor(HTML.length() - 1).apply(HTML));
+        assertEquals("<html> <body> <script>var answer=40+2;console.log(answer);</script> </body> </html>",
+                new HtmlCompressor(HTML.length()).apply(HTML));
+    }
+
+    @Test
     public void minifyThenCompressTest() {
         assertEquals("<html><body><script>var answer=40+2;console.log(answer);</script></body></html>",
                 COMPRESSOR.apply(new HtmlMinifier().apply(HTML)));

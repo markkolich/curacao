@@ -188,8 +188,29 @@ public final class CookieBakerTest {
         }
 
         @Override
+        public void setContentLengthLong(
+                final long length) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void sendRedirect(
                 final String location) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean isCommitted() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void reset() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void abort() {
             throw new UnsupportedOperationException();
         }
 
@@ -250,6 +271,17 @@ public final class CookieBakerTest {
         assertThrows(NullPointerException.class, () -> new CookieBaker.Builder(null));
         assertThrows(NullPointerException.class, () -> nullCookie.bake(new TestResponse()));
         assertThrows(NullPointerException.class, () -> new CookieBaker.Builder(TestCookie::new).build());
+    }
+
+    @Test
+    public void refusesAttributesThatEndEarlyTest() {
+        for (final String unsafe : ImmutableList.of(
+                "example.com; SameSite=None", "a,b", "a\r\nb", "a\u0000", "a\u007F")) {
+            assertThrows(IllegalArgumentException.class, () -> new CookieBaker.Builder(TestCookie::new)
+                    .setName("session").setDomain(unsafe).build(), unsafe);
+            assertThrows(IllegalArgumentException.class, () -> new CookieBaker.Builder(TestCookie::new)
+                    .setName("session").setContextPath(unsafe).build(), unsafe);
+        }
     }
 
     @Test

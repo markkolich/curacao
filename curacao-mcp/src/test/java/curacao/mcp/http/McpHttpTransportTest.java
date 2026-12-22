@@ -195,12 +195,30 @@ public final class McpHttpTransportTest {
         final CuracaoEntity unparseable = TRANSPORT.post(TestHttpRequest.local(), "{nope");
         assertEquals(400, unparseable.getStatus());
         assertEquals(JsonRpcError.PARSE_ERROR, render(unparseable).at("/error/code").asInt());
+        assertEquals("Invalid JSON.", render(unparseable).at("/error/message").asText());
 
         final CuracaoEntity batch = TRANSPORT.post(TestHttpRequest.local(), "[" + PING + "]");
         assertEquals(400, batch.getStatus());
         assertEquals(JsonRpcError.INVALID_REQUEST, render(batch).at("/error/code").asInt());
 
         assertEquals(400, TRANSPORT.post(TestHttpRequest.local(), " ").getStatus());
+
+        // Valid JSON that isn't a valid JSON-RPC message is an invalid request, not a parse error.
+        for (final String message : ImmutableList.of(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":{}}",
+                "{\"jsonrpc\":{},\"id\":1,\"method\":\"ping\"}",
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}",
+                "{\"jsonrpc\":\"2.0\",\"id\":true,\"method\":\"ping\"}",
+                "{\"jsonrpc\":\"2.0\",\"id\":{\"echo\":\"me\"},\"method\":\"ping\"}")) {
+            final CuracaoEntity invalid = TRANSPORT.post(TestHttpRequest.local(), message);
+            assertEquals(400, invalid.getStatus(), message);
+            assertEquals(JsonRpcError.INVALID_REQUEST, render(invalid).at("/error/code").asInt(), message);
+            assertTrue(render(invalid).at("/id").isNull(), message);
+        }
+
+        // Ids may be strings or numbers.
+        assertEquals(200, TRANSPORT.post(TestHttpRequest.local(),
+                "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"ping\"}").getStatus());
     }
 
     @Test
